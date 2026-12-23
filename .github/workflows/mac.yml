@@ -1,0 +1,15 @@
+# On its own, because GitHub often has no free Mac and then reports a cancelled run as a failure.
+name: mac
+on:
+  schedule: [{ cron: '20 5 * * 1' }]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm test
