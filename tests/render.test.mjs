@@ -32,6 +32,17 @@ test('a new film gets its sound, passes the gate and renders', { timeout: 300000
   assert.equal(v.video.width, v.video.height);
   assert.ok(Math.abs(v.duration - 6.2) < 0.15, `duration ${v.duration}`);
   assert.ok(v.audio, 'has sound');
+  const cuts = JSON.parse(fs.readFileSync(at('hello/out/draft.json')));
+  assert.ok(cuts.shots.length > 0 && cuts.duration > 0);
+  // looking at a video must never run a script that lies near it
+  fs.mkdirSync(at('found/out'), { recursive: true });
+  fs.copyFileSync(at('hello/out/draft.mp4'), at('found/out/draft.mp4'));
+  fs.writeFileSync(
+    at('found/timeline.js'),
+    `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(at('ran'))}, '');`,
+  );
+  oc('sheet', 'found/out/draft.mp4');
+  assert.ok(!fs.existsSync(at('ran')));
   assert.match(oc('sheet', 'hello/out/draft.mp4'), /sheet/);
 });
 

@@ -5,7 +5,6 @@ import { openFilm, launch, defaultTabs, codecOf } from './stage.mjs';
 import { develop } from './render.mjs';
 import { ff, probe, pcm, loudness, Hint } from './home.mjs';
 import { fft } from './synth.mjs';
-import { timing } from './audio.mjs';
 
 export const uri = (b, t = 'png') => `data:image/${t};base64,${b.toString('base64')}`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -39,17 +38,16 @@ export async function source(arg, { scale = 1, samples = 0.35, tabs = 1, grade =
   if (fs.existsSync(arg) && fs.statSync(arg).isFile() && !/\.html$/.test(arg)) {
     const i = await probe(arg);
     if (!i.video) throw new Hint(`${arg} has no picture`);
-    const home = path.dirname(path.dirname(path.resolve(arg))),
-      plan =
-        path.basename(path.dirname(path.resolve(arg))) === 'out' && fs.existsSync(path.join(home, 'timeline.js'))
-          ? await timing(home).catch(() => null)
-          : null,
-      known = plan && Math.abs(plan.duration - i.duration) < 0.1; // a film's own render: its cuts are written down
+    let plan = null; // a film's own render: its cuts are written down beside it. Only read, never run: a video may come from anywhere
+    try {
+      plan = JSON.parse(fs.readFileSync(arg.replace(/\.\w+$/, '.json'), 'utf8'));
+    } catch {}
+    const known = Array.isArray(plan?.shots) && plan.shots.length > 0 && Math.abs(plan.duration - i.duration) < 0.1;
     const meta = {
       ...i.video,
       duration: i.duration,
-      shots: known ? plan.shots : null,
-      cues: known ? plan.cues : {},
+      shots: known ? plan.shots.map((s) => ({ id: String(s.id), start: +s.start, end: +s.end })) : null,
+      cues: known ? (plan.cues ?? {}) : {},
       dir:
         path.basename(path.dirname(path.resolve(arg))) === 'out'
           ? path.dirname(path.dirname(path.resolve(arg)))

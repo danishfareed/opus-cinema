@@ -149,6 +149,8 @@ This table was checked in December 2026. If something in it is wrong or out of d
 
 Everything runs locally. The network is used to download the tools, fonts from [Fontsource](https://fontsource.org) and the voice models, and for generated footage if you ask for it. Nothing you make is uploaded. The only cost is your normal Claude usage.
 
+A film is a small program. Opening someone else's film folder with `oc` runs its code on your computer, so look through it first, as you would with any script.
+
 ## Contributing
 
 New styles are very welcome, and so are bug reports with a film attached. See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -282,6 +282,11 @@ export async function render(dir, o = {}) {
   const info = await probe(tmp); // only a file that opens may replace the last good one
   fs.renameSync(tmp, name);
   store?.clear();
+  if (!partial && path.dirname(name) === outDir)
+    fs.writeFileSync(
+      name.replace(/\.\w+$/, '.json'), // so that sheets of this video know its cuts by name
+      JSON.stringify({ duration: meta.duration, shots: meta.shots, cues: meta.cues }),
+    );
   if (film.errors.length)
     process.stderr.write(`  page messages: ${[...new Set(film.errors)].slice(0, 4).join(' | ')}\n`);
   return { file: name, seconds: (Date.now() - t0) / 1000, frames: N, tabs: pages.length, ...info };
