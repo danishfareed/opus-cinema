@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Opus Cinema: films made of code</title>
+    <meta
+      name="description"
+      content="Short films written, lit, scored and rendered in code by Claude, with the source of each one."
+    />
+    <meta property="og:title" content="Opus Cinema: say what you want to see, get a finished film" />
+    <meta property="og:image" content="https://danishfareed.github.io/opus-cinema/films/trailer.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #ece7dc;
+        --dim: #a59f92;
+        --line: #2d2a26;
+        --key: #ffb45c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #11100e;
+        color: var(--ink);
+        font:
+          17px/1.5 'Iowan Old Style',
+          'Palatino Linotype',
+          Palatino,
+          Georgia,
+          serif;
+      }
+      a {
+        color: var(--key);
+      }
+      header,
+      footer {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 72px 28px 44px;
+      }
+      h1 {
+        font-size: clamp(44px, 8vw, 108px);
+        line-height: 0.95;
+        letter-spacing: -0.035em;
+        font-weight: 500;
+        margin: 0 0 24px;
+        max-width: 12ch;
+      }
+      header p {
+        max-width: 58ch;
+        margin: 0 0 14px;
+        font-size: 20px;
+      }
+      .trailer {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-width: 1264px;
+        margin: 36px 0 0;
+        background: #000;
+      }
+      main {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 0 28px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 56px 28px;
+      }
+      figure {
+        margin: 0;
+        scroll-margin-top: 24px;
+      }
+      figure.wide {
+        grid-column: 1 / -1;
+      }
+      video {
+        width: 100%;
+        height: auto;
+        display: block;
+        background: #000;
+      }
+      h2 {
+        font-size: 28px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        margin: 14px 0 4px;
+      }
+      figcaption p {
+        margin: 0 0 6px;
+      }
+      .feel,
+      .use {
+        color: var(--dim);
+        font-size: 15px;
+      }
+      code {
+        font:
+          13px/1.4 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        color: var(--key);
+        overflow-wrap: anywhere;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 88px;
+        padding-top: 28px;
+        color: var(--dim);
+        font-size: 15px;
+      }
+      :focus-visible {
+        outline: 2px solid var(--key);
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Films made of code</h1>
+      <p>
+        Opus Cinema is a free Claude skill. You say what you want, and it directs, lights, animates, scores and renders
+        a finished video on your own machine.
+      </p>
+      <p>
+        No stock footage, no image or video generators. Every one is a style you can ask for by name. Turn the sound on.
+        <a href="https://github.com/danishfareed/opus-cinema">Get it on GitHub</a>
+      </p>
+      <video
+        class="trailer"
+        src="films/trailer.mp4"
+        poster="films/trailer.jpg"
+        width="1920"
+        height="1080"
+        preload="none"
+        playsinline
+        controls
+        aria-label="Trailer"
+      ></video>
+    </header>
+    <main>
+      <figure class="" id="billboard">
+  <video src="films/billboard.mp4" poster="films/billboard.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="Go outside, a ten-second argument for leaving the house"></video>
+  <figcaption><h2>billboard</h2><p>Go outside, a ten-second argument for leaving the house</p><p class="feel">loud, funny, physical, sure of itself</p><p class="use">For manifestos, launches, campaigns, event teasers, sport, slogans, anything that can be said in ten words.</p><code>“… in the billboard style”</code></figcaption>
+</figure>
+<figure class="" id="camcorder">
+  <video src="films/camcorder.mp4" poster="films/camcorder.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="Four birthdays on one tape, and the one person who is never in the picture"></video>
+  <figcaption><h2>camcorder</h2><p>Four birthdays on one tape, and the one person who is never in the picture</p><p class="feel">tender, clumsy, funny until it isn't</p><p class="use">For family stories, anniversaries, charities, thank-you films, a brand that wants to say &quot;we were there&quot;.</p><code>“… in the camcorder style”</code></figcaption>
+</figure>
+<figure class="" id="clay">
+  <video src="films/clay.mp4" poster="films/clay.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="MON. A clay cup sleeps through Monday, until the sign over its head swings round and says NOW"></video>
+  <figcaption><h2>clay</h2><p>MON. A clay cup sleeps through Monday, until the sign over its head swings round and says NOW</p><p class="feel">funny, hand-made, stubborn</p><p class="use">For mascots and characters, food and drink, kids, small-business humour, sign and word gags, seasonal greetings.</p><code>“… in the clay style”</code></figcaption>
+</figure>
+<figure class="" id="departures">
+  <video src="films/departures.mp4" poster="films/departures.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="Stay, a departure board that offers the whole world and then changes its mind"></video>
+  <figcaption><h2>departures</h2><p>Stay, a departure board that offers the whole world and then changes its mind</p><p class="feel">grand, patient, a little lonely, then warm</p><p class="use">For travel, launches told as arrivals, countdowns, lists that end on one word, station and airport nostalgia.</p><code>“… in the departures style”</code></figcaption>
+</figure>
+<figure class="" id="dossier">
+  <video src="films/dossier.mp4" poster="films/dossier.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="The Last Slice, the inquiry into a missing piece of cake, led by the person who ate it"></video>
+  <figcaption><h2>dossier</h2><p>The Last Slice, the inquiry into a missing piece of cake, led by the person who ate it</p><p class="feel">grave, patient, dry; funny because nobody smiles</p><p class="use">For investigations, explainers built on evidence, product comparisons, year reviews, true crime, small complaints taken seriously.</p><code>“… in the dossier style”</code></figcaption>
+</figure>
+<figure class="" id="ferro">
+  <video src="films/ferro.mp4" poster="films/ferro.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="&quot;Iron Tide&quot; by Low Field, an invented techno track played by a pool of magnetic liquid"></video>
+  <figcaption><h2>ferro</h2><p>&quot;Iron Tide&quot; by Low Field, an invented techno track played by a pool of magnetic liquid</p><p class="feel">physical, precise, dangerous to touch, very loud and then very quiet</p><p class="use">For music visualisers, track and album announcements, audio gear, cars, perfume, anything black and expensive.</p><code>“… in the ferro style”</code></figcaption>
+</figure>
+<figure class="" id="fieldnotes">
+  <video src="films/fieldnotes.mp4" poster="films/fieldnotes.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="When does it land? A common swift, ten months in the air"></video>
+  <figcaption><h2>fieldnotes</h2><p>When does it land? A common swift, ten months in the air</p><p class="feel">attentive, handmade, suddenly wide open</p><p class="use">For nature and science shorts, museums, travel, slow brands, children's books, any fact that is better drawn than told.</p><code>“… in the fieldnotes style”</code></figcaption>
+</figure>
+<figure class="" id="flour">
+  <video src="films/flour.mp4" poster="films/flour.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="Eleven loaves make a 6. The counter turns while hands take them, and what is left is a 9"></video>
+  <figcaption><h2>flour</h2><p>Eleven loaves make a 6. The counter turns while hands take them, and what is left is a 9</p><p class="feel">warm, early, appetising, a little wistful</p><p class="use">For bakeries, cafés, restaurants, markets and any small business with one fact to tell: opening hours, a date, a price, &quot;only today&quot;.</p><code>“… in the flour style”</code></figcaption>
+</figure>
+<figure class="" id="lamplight">
+  <video src="films/lamplight.mp4" poster="films/lamplight.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="Wick, a fictional focus timer that is a burning candle"></video>
+  <figcaption><h2>lamplight</h2><p>Wick, a fictional focus timer that is a burning candle</p><p class="feel">intimate, quiet, warm against the dark</p><p class="use">For app promos with a real device, bedtime and focus products, books, letters, small rituals.</p><code>“… in the lamplight style”</code></figcaption>
+</figure>
+<figure class="" id="ledger">
+  <video src="films/ledger.mp4" poster="films/ledger.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="How long does a billion take? World population from 1804 to 2022"></video>
+  <figcaption><h2>ledger</h2><p>How long does a billion take? World population from 1804 to 2022</p><p class="feel">exact, grave, then suddenly personal</p><p class="use">For data stories, annual reports, journalism, climate, money, science, any number that people have stopped hearing.</p><code>“… in the ledger style”</code></figcaption>
+</figure>
+<figure class="" id="microcosm">
+  <video src="films/microcosm.mp4" poster="films/microcosm.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="A cell divides, and one of the two becomes the cell of the first frame"></video>
+  <figcaption><h2>microcosm</h2><p>A cell divides, and one of the two becomes the cell of the first frame</p><p class="feel">tender, patient, luminous, strangely familiar</p><p class="use">For science and health, biotech, skin care, education, ambient loops, screens that run all day.</p><code>“… in the microcosm style”</code></figcaption>
+</figure>
+<figure class="" id="miniature">
+  <video src="films/miniature.mp4" poster="films/miniature.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="Unwind. The last train of the evening, and what makes it run"></video>
+  <figcaption><h2>miniature</h2><p>Unwind. The last train of the evening, and what makes it run</p><p class="feel">tender, clever, blue hour with the lamps on</p><p class="use">For places and communities, travel, property, seasonal greetings, anything that is bigger or smaller than people think.</p><code>“… in the miniature style”</code></figcaption>
+</figure>
+<figure class="wide" id="monolith">
+  <video src="films/monolith.mp4" poster="films/monolith.jpg" width="1920" height="804" preload="none" playsinline loop controls aria-label="The Quiet Year, an invented film. Once a year the sun lines up with a cut in the stone"></video>
+  <figcaption><h2>monolith</h2><p>The Quiet Year, an invented film. Once a year the sun lines up with a cut in the stone</p><p class="feel">vast, patient, almost colourless, then lit once</p><p class="use">For film trailers and title cards, launches that can afford silence, architecture, memorials, album openers.</p><code>“… in the monolith style”</code></figcaption>
+</figure>
+<figure class="" id="nocturne">
+  <video src="films/nocturne.mp4" poster="films/nocturne.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="Four shots of a perfume bottle that the light has to find."></video>
+  <figcaption><h2>nocturne</h2><p>Four shots of a perfume bottle that the light has to find.</p><p class="feel">hushed, expensive, warm in the dark</p><p class="use">For perfume, spirits, jewellery, watches, any object with glass, metal or liquid.</p><code>“… in the nocturne style”</code></figcaption>
+</figure>
+<figure class="" id="orbit">
+  <video src="films/orbit.mp4" poster="films/orbit.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="&quot;This sunrise already happened.&quot; The ride of the light, 8 minutes 20 seconds"></video>
+  <figcaption><h2>orbit</h2><p>&quot;This sunrise already happened.&quot; The ride of the light, 8 minutes 20 seconds</p><p class="feel">vast, exact, quiet, a little dizzying</p><p class="use">For one astonishing fact, science and space, climate, launches, anything that is really about scale or time.</p><code>“… in the orbit style”</code></figcaption>
+</figure>
+<figure class="" id="papertheatre">
+  <video src="films/papertheatre.mp4" poster="films/papertheatre.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="A small ship. A big storm. A small ship"></video>
+  <figcaption><h2>papertheatre</h2><p>A small ship. A big storm. A small ship</p><p class="feel">handmade, warm, a little dangerous</p><p class="use">For children's books, folk tales, theatres and festivals, toys, brand stories told as a fable, seasonal greetings.</p><code>“… in the papertheatre style”</code></figcaption>
+</figure>
+<figure class="" id="phosphor">
+  <video src="films/phosphor.mp4" poster="films/phosphor.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="A tool called alibi finds the commit that broke it, and then finds you an excuse"></video>
+  <figcaption><h2>phosphor</h2><p>A tool called alibi finds the commit that broke it, and then finds you an excuse</p><p class="feel">noir, dry, nerdy, tactile</p><p class="use">For command-line tools, developer launches, changelogs, security, anything whose hero is a line of text.</p><code>“… in the phosphor style”</code></figcaption>
+</figure>
+<figure class="" id="pixel">
+  <video src="films/pixel.mp4" poster="films/pixel.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="A lost sock breaks out of the washing machine, crosses town, and finds the other one"></video>
+  <figcaption><h2>pixel</h2><p>A lost sock breaks out of the washing machine, crosses town, and finds the other one</p><p class="feel">playful, fast, warm, nostalgic</p><p class="use">For games, apps with a streak or a score, launches with a sense of humour, any story about something small going a long way.</p><code>“… in the pixel style”</code></figcaption>
+</figure>
+<figure class="" id="riso">
+  <video src="films/riso.mp4" poster="films/riso.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="Moth Market, a poster for a night market where moths buy light, until the sun comes up"></video>
+  <figcaption><h2>riso</h2><p>Moth Market, a poster for a night market where moths buy light, until the sun comes up</p><p class="feel">handmade, cheerful, a bit crooked, loud from across the street</p><p class="use">For event posters, markets, festivals, zines, record releases, food, anything small and proud of it.</p><code>“… in the riso style”</code></figcaption>
+</figure>
+<figure class="" id="skylight">
+  <video src="films/skylight.mp4" poster="films/skylight.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="A sunset isn't red. It's what's left of blue."></video>
+  <figcaption><h2>skylight</h2><p>A sunset isn't red. It's what's left of blue.</p><p class="feel">clear, curious, wide open</p><p class="use">For explainers, science, nature, climate, &quot;why is it like that&quot; shorts with a voice.</p><code>“… in the skylight style”</code></figcaption>
+</figure>
+<figure class="" id="teardown">
+  <video src="films/teardown.mp4" poster="films/teardown.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="Dunnock P4, an invented pocket radio that comes apart beautifully and goes back together almost completely"></video>
+  <figcaption><h2>teardown</h2><p>Dunnock P4, an invented pocket radio that comes apart beautifully and goes back together almost completely</p><p class="feel">exact, bright, dry-humoured</p><p class="use">For product launches and explainers, hardware, engineering, &quot;how it is made&quot;, feature lists that deserve better than bullets.</p><code>“… in the teardown style”</code></figcaption>
+</figure>
+<figure class="" id="thread">
+  <video src="films/thread.mp4" poster="films/thread.jpg" width="1080" height="1920" preload="none" playsinline loop controls aria-label="A fictional messenger where silence takes up space. Three winters, one word."></video>
+  <figcaption><h2>thread</h2><p>A fictional messenger where silence takes up space. Three winters, one word.</p><p class="feel">tender, patient, close to the glass</p><p class="use">For stories told in messages, apologies and reunions, chat and support products, relationships, anything where the silence matters.</p><code>“… in the thread style”</code></figcaption>
+</figure>
+    </main>
+    <footer>MIT licence. The brands, products and people in these films are invented.</footer>
+    <script>
+      // one film at a time
+      addEventListener(
+        'play',
+        (e) => document.querySelectorAll('video').forEach((v) => v !== e.target && v.pause()),
+        true,
+      );
+    </script>
+  </body>
+</html>
