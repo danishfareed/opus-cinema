@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Go outside.</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        --hot: #ff4713;
+        --sky: #7ccbff;
+        --black: #0b0a0a;
+        background: var(--black);
+      }
+      svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .hot {
+        fill: var(--hot);
+      }
+      .sky {
+        fill: var(--sky);
+      }
+      .black {
+        fill: var(--black);
+      }
+      [data-shot='room'] {
+        background: var(--hot);
+      }
+      [data-shot='wind'],
+      [data-shot='hill'],
+      [data-shot='dogs'],
+      [data-shot='go'] {
+        background: var(--sky);
+      }
+      .small {
+        position: absolute;
+        right: 606px;
+        top: 820px;
+        color: var(--hot);
+        font:
+          700 66px/1 'Schibsted Grotesk',
+          sans-serif;
+        letter-spacing: -0.02em;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <section data-shot="room"><svg role="img" aria-label="You know this room, chair, wall, phone."></svg></section>
+      <section data-shot="inside"><svg role="img" aria-label="Inside"></svg></section>
+      <section data-shot="wind"><svg role="img" aria-label="Wind"></svg></section>
+      <section data-shot="hill"><svg role="img" aria-label="Hill"></svg></section>
+      <section data-shot="dogs"><svg role="img" aria-label="Dogs"></svg></section>
+      <section data-shot="go"><svg role="img" aria-label="Go outside."></svg></section>
+      <section data-shot="here">
+        <svg aria-hidden="true"></svg>
+        <div class="small">Still here?</div>
+      </section>
+    </main>
+    <script type="module">
+      import { film, ease, track, spring, shake, inv, lerp, clamp, noise } from 'opus';
+      import { setWord } from './beams.js';
+      import { size, fps, shots, cues } from './timeline.js';
+
+      const W = 1080,
+        H = 1920,
+        EDGE = 24,
+        GUT = 18; // one margin and one gutter for the whole film
+      const BALL = 96; // the red ball: sun, toy, full stop
+
+      // ---------------------------------------------------------------- drawing: everything is SVG markup made from numbers
+      const rect = (x, y, w, h, c) =>
+        `<rect class="${c}" x="${x}" y="${y}" width="${Math.max(0, w)}" height="${Math.max(0, h)}"/>`;
+      const ball = (x, y, r = BALL, sx = 1, sy = 1) =>
+        `<ellipse class="hot" cx="${x}" cy="${y}" rx="${r * sx}" ry="${r * sy}"/>`;
+      /** A word that fills the box. `each(i, letter)` may return an extra transform for one letter. */
+      const word = (text, x, y, w, h, color, { each, ...o } = {}) =>
+        w < 2 || h < 2
+          ? ''
+          : setWord(text, w, h, { gap: 13, ...o })
+              .letters.map(
+                (l, i) =>
+                  `<path class="${color}" transform="translate(${x + l.x} ${y}) ${each?.(i, l) ?? ''}" d="${l.d}"/>`,
+              )
+              .join('');
+      /** Rows that share a height. Together they always fill the box, so one can only grow by crushing another. */
+      const stack = (rows, y0, y1, color, x = EDGE, w = W - EDGE * 2) => {
+        const live = rows.filter((r) => r.share > 0.002),
+          room = y1 - y0 - GUT * (live.length - 1),
+          sum = live.reduce((a, r) => a + r.share, 0);
+        let y = y0;
+        return live
+          .map((r) => {
+            const h = (room * r.share) / sum,
+              m = word(r.text, x, y, w, h, color);
+            y += h + GUT;
+            return m;
+          })
+          .join('');
+      };
+      // A shove: quick, heavy, overshoots once and settles.
+      const shove = (t, at) => spring(t - at + 0.07, { freq: 3.4, damp: 0.62 });
+
+      // ---------------------------------------------------------------- the shots
+      const NOUNS = [
+        ['ROOM.', cues.room, 0.3],
+        ['CHAIR.', cues.chair, 0.42],
+        ['WALL.', cues.wall, 0.54],
+        ['PHONE.', cues.phone, 0.74],
+      ];
+
+      const draw = {
+        room(t) {
+          // `line` is where the furniture meets the sentence. Every noun drives it higher.
+          let line = 0,
+            crush = [];
+          NOUNS.forEach(([text, at, share], i) => {
+            const k = shove(t, at);
+            line = lerp(line, share, k);
+            crush = crush.map((c) => ({ ...c, share: c.share * (1 - clamp(k)) }));
+            if (k > 0) crush.push({ text, share: clamp(k) });
+          });
+          line += 0.03 * ease.creep(inv(cues.phone + 0.3, 2.75, t)); // it never quite stops pushing
+          const y = lerp(H, H - H * line, clamp(line * 20));
+          return (
+            stack(
+              ['YOU', 'KNOW', 'THIS'].map((text) => ({ text, share: 1 })),
+              EDGE,
+              y - (line ? GUT : EDGE),
+              'black',
+            ) +
+            rect(0, y, W, H - y + 40, 'black') +
+            (line > 0.004 ? stack(crush, y + EDGE, H - EDGE, 'hot') : '')
+          );
+        },
+
+        inside(t, T) {
+          // INS | DE lean on either side of a door that takes their room
+          const open = track(T, [
+            [cues.latch, 0],
+            [cues.latch + 0.62, 0.3, ease.glide],
+            [cues.swing, 0.32, ease.linear],
+            [cues.swing + 0.66, 1, ease.anticipate],
+          ]);
+          const jamb = 74,
+            wide = lerp(jamb, W, clamp(open)),
+            rest = W - wide,
+            k = rest / (W - jamb),
+            edge = EDGE * k,
+            gut = 13 * k;
+          const left = rest * 0.53,
+            x = left,
+            shown = T >= cues.latch;
+          return (
+            word('INS', edge, EDGE, left - edge - gut, H - EDGE * 2, 'hot', { gap: gut }) +
+            word('DE', x + wide + gut, EDGE, rest - left - edge - gut, H - EDGE * 2, 'hot', { gap: gut }) +
+            `<clipPath id="door"><rect x="${x}" y="${shown ? 0 : EDGE}" width="${wide}" height="${shown ? H : H - EDGE * 2}"/></clipPath>
+        <g clip-path="url(#door)">${rect(0, 0, W, H, shown ? 'sky' : 'hot')}${shown ? ball(W / 2, 620) : ''}</g>`
+          );
+        },
+
+        wind(t) {
+          // Feet stay, tops go. The gust also travels through the word and fattens each letter as it passes
+          const gust = inv(0, 0.62, t) * 5 - 0.8,
+            swell = (i) => 1 + 0.5 * Math.exp(-((i - gust) ** 2) * 1.1),
+            h = 860,
+            y = H - EDGE - h;
+          const lean = 3 + 13 * ease.arrive(inv(0, 0.4, t)) + 2 * noise(t * 7, 4);
+          return (
+            word('WIND', EDGE, y, 830, h, 'black', {
+              gap: 24,
+              weight: 0.38,
+              swell,
+              each: () => `translate(0 ${h}) skewX(${-lean}) translate(0 ${-h})`,
+            }) +
+            ball(
+              W / 2 + 900 * ease.leave(inv(0.05, 0.75, t)),
+              620 - 150 * Math.sin(inv(0, 0.7, t) * 2.2),
+              BALL,
+              1.02 + 0.1 * inv(0.1, 0.5, t),
+              1 - 0.08 * inv(0.1, 0.5, t),
+            )
+          );
+        },
+
+        hill(t) {
+          // four letters, four steps. The ball drops from one to the next and each gives a little
+          const tops = [420, 800, 1180, 1510],
+            wide = [330, 118, 270, 270],
+            x = wide.map((_, i) => EDGE + wide.slice(0, i).reduce((a, b) => a + b + 14, 0));
+          const hit = (i) => {
+            const d = t - i * 0.25;
+            return d < 0 ? 0 : Math.exp(-d * 9) * Math.cos(d * 30) * 74;
+          };
+          const letters = [...'HILL']
+            .map((c, i) =>
+              word(c, x[i], tops[i] + hit(i), wide[i], H - EDGE - tops[i] - hit(i), 'black', { weight: 0.36, gap: 0 }),
+            )
+            .join('');
+          const i = Math.min(3, Math.floor(t / 0.25 + 1e-6)),
+            k = t / 0.25 - i,
+            mid = (j) => (j < 4 ? x[j] + wide[j] / 2 : W + 120),
+            top = (j) => (j < 4 ? tops[j] : 1700);
+          const y = lerp(top(i), top(i + 1), k) - BALL - 4 * 380 * k * (1 - k),
+            press = Math.exp(-k * 9);
+          return (
+            letters + ball(lerp(mid(i), mid(i + 1), k ** 0.8), y + press * 40, BALL, 1 + press * 0.22, 1 - press * 0.24)
+          );
+        },
+
+        dogs(t) {
+          // small, low, flat out. Letters stretch in the air and bunch up when they land
+          const ground = 1330,
+            run = lerp(-440, 560, t / 0.75),
+            h = 176;
+          const pack = [...'DOGS']
+            .map((c, i) => {
+              const a = t * 9.5 - (3 - i) * 0.42,
+                air = Math.abs(Math.sin(a)),
+                w = 144 + 34 * air,
+                x = run + i * 214 + 18 * Math.sin(a * 2);
+              return word(c, x, ground - h * (1 - 0.18 * air) - 120 * air, w, h * (1 - 0.18 * air), 'black', {
+                gap: 0,
+              });
+            })
+            .join('');
+          const b = t * 5.4,
+            up = Math.abs(Math.sin(b));
+          return pack + ball(run + 1060, ground - 52 - 260 * up, 52, 1.05, 0.96);
+        },
+
+        go(t, T) {
+          const pushes = [1, shove(T, cues.out), shove(T, cues.side)],
+            stop = shove(T, cues.stop),
+            jolt = shake(T, cues.stop, 16),
+            r = 128;
+          // the ball drops in as the full stop, squashes, and SIDE makes room for it
+          const land = H - EDGE - r,
+            since = T - cues.stop,
+            press = since > 0 ? Math.exp(-since * 11) * Math.cos(since * 26) : 0;
+          const fall = since < 0 ? lerp(-r, land, inv(cues.stop - 0.14, cues.stop, T) ** 2) : land;
+          const up = T - cues.leave + 0.12,
+            hop = up > 0 ? [up * 1500, 4400 * up * up - 2300 * up] : [0, 0]; // then it leads the way out
+          // and they follow in reading order
+          const gone = (i) => 1500 * ease.leave(inv(cues.leave + i * 0.07, cues.leave + 0.33 + i * 0.07, T));
+          const room = H - EDGE * 2 - GUT * (clamp(pushes[1]) + clamp(pushes[2])),
+            sum = pushes[0] + pushes[1] + pushes[2];
+          let y = EDGE,
+            rows = '';
+          ['GO', 'OUT', 'SIDE'].forEach((text, i) => {
+            const h = (room * pushes[i]) / sum,
+              dot = i === 2 ? (r * 2 * (1 + press * 0.2) + GUT) * clamp(stop, 0, 1.1) : 0,
+              lean = Math.min(16, gone(i) * 0.03);
+            const pose = `translate(${gone(i)} ${y + h}) skewX(${-lean}) translate(0 ${-y - h})`;
+            rows += `<g transform="${pose}">${word(text, EDGE, y, W - EDGE * 2 - dot, h, 'black')}</g>`;
+            y += h + GUT * clamp(pushes[i + 1] ?? 0);
+          });
+          const point = ball(W - EDGE - r + hop[0], fall + hop[1] + press * 34, r, 1 + press * 0.2, 1 - press * 0.26);
+          return `<g transform="translate(${jolt.x} ${jolt.y})">${rows}${point}</g>`;
+        },
+
+        here(t) {
+          // the door is still open, a little less each second
+          return rect(530, 0, lerp(74, 14, ease.dolly(inv(0, 1.35, t))), H, 'sky');
+        },
+      };
+
+      film({
+        size,
+        fps,
+        cues,
+        look: 'none',
+        audio: 'audio/mix.wav',
+        samples: 16,
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            document.querySelector(`[data-shot="${s.id}"] svg`).innerHTML = draw[s.id](t, T);
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

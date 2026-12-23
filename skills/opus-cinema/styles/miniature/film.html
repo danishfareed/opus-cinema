@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Unwind</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+  </head>
+  <body>
+    <main id="film"></main>
+    <script type="module">
+      import { film, ease, inv, lerp, noise, handheld } from 'opus';
+      import { cinema, orbit } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { THREE, canvasTexture } from 'opus/props.js';
+      import { size, fps, shots, cues, left, force } from './timeline.js';
+      import { makeTown, HALT, TRACK } from './town.js';
+      import { makeTrain } from './train.js';
+      import { makeBox } from './musicbox.js';
+      import { makeBench } from './bench.js';
+      import { TUNE, STEP } from './tune.js';
+      import { at } from './kit.js';
+
+      let room, town, train, box, lamps;
+      const STAND = HALT + 12.8; // where the engine stops: nose just short of the lamp
+
+      // The world outside the model is a dark workshop with one long window. Always out of focus, so a small painting is enough.
+      const workshop = () => {
+        const t = canvasTexture(1024, 512, (x, w, h) => {
+          const y = (el) => h * (0.5 - el / 180),
+            X = (bearing) => (w * ((((90 - bearing) / 360 + 0.5) % 1) + 1)) % w; // where a direction lands on the painting
+          const wall = x.createLinearGradient(0, 0, 0, h);
+          wall.addColorStop(0, '#05070d');
+          wall.addColorStop(0.5, '#0d1322');
+          wall.addColorStop(1, '#05060a');
+          x.fillStyle = wall;
+          x.fillRect(0, 0, w, h);
+          x.filter = 'blur(2px)';
+          const sky = x.createLinearGradient(0, y(52), 0, y(-7));
+          [
+            [0, '#1d3565'],
+            [0.45, '#4a6da6'],
+            [0.78, '#8f9dc0'],
+            [0.93, '#e0a68c'],
+            [1, '#c07a5c'],
+          ].forEach((s) => sky.addColorStop(...s));
+          x.fillStyle = sky;
+          x.fillRect(X(232), y(52), (w * 190) / 360, y(-7) - y(52));
+          // glazing bars only where the last wide shot looks; the first shot must believe this is a sky
+          x.fillStyle = '#0b101c';
+          for (const b of [128, 146, 164, 182, 200, 218]) x.fillRect(X(b), y(52), 5, y(-7) - y(52));
+          x.fillRect(X(232), y(22), (w * 104) / 360, 5);
+        });
+        t.mapping = THREE.EquirectangularReflectionMapping;
+        return t;
+      };
+
+      film({
+        size,
+        fps,
+        cues,
+        audio: 'audio/mix.wav',
+        look: { base: 'film', grain: 0.24, halation: 0.35, vignette: 0.14, contrast: 1.04 },
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 40 });
+          room = cam.set({
+            background: workshop(),
+            center: [0, -0.2, 0],
+            reach: 2.1,
+            shadow: 2048,
+            env: studio(
+              [
+                { az: 150, el: 24, w: 130, h: 56, kelvin: 12000, stops: -1.5, soft: 0.8 },
+                { az: -58, el: 26, w: 34, h: 76, kelvin: 7600, stops: -1.1, soft: 0.7 },
+              ],
+              { ambient: { color: '#5f7fc4', stops: -6 } },
+            ),
+            lab: { ev: 0.9, tone: 'agx', contrast: 1.12, saturation: 1.15, bloom: 0.1, halation: 0.16, vignette: 0.25 },
+          });
+          const model = new THREE.Group();
+          room.add(model);
+          town = makeTown(model);
+          train = makeTrain(model);
+          box = makeBox(
+            model,
+            TUNE.map(([k, , tooth]) => [k * STEP, tooth]),
+          );
+          makeBench(room);
+          // one lamp casts shadows, the others only warm the street they stand in
+          const glow = (pos, watts, kelvin = 2300, shadow = false) => ({
+            watts,
+            light: room.practical({ pos, kelvin, watts, size: 0.014, shadow }),
+          });
+          lamps = {
+            halt: glow(town.halt.light, 0.16, 2500, true),
+            head: glow([0, 0, 0], 0.07, 2800),
+            inside: glow([0, -0.3, 1.2], 0.15, 2600),
+            street: [
+              [35, 1.0],
+              [100, 1.0],
+              [165, 1.0],
+              [235, 1.0],
+              [300, 1.0],
+              [70, 0.7],
+              [190, 0.7],
+              [320, 0.72],
+            ].map(([b, r]) => glow(at(r, b, r < 0.9 ? 0.36 : 0.16), 0.085)),
+          };
+          room.scene.updateMatrixWorld(true);
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            const night = T - cues.dark,
+              power = 0.35 + 0.65 * force(T) ** 0.5;
+            town.panes.light(power, night);
+            const camera = CAMERA[s.id];
+            // a point lamp draws the town six more times for its shadows, so only where they can be seen
+            lamps.halt.light.castShadow = s.id === 'street' || s.id === 'halt';
+            room.shoot(
+              t,
+              (u, c) => {
+                const now = T - t + u,
+                  bearing = STAND + left(now),
+                  beat = power * (0.96 + 0.04 * noise(now * 9, 2)); // u is inside the open shutter
+                train.pose(bearing, power);
+                box.pose(left(now));
+                const nose = train.headlight
+                  .clone()
+                  .applyAxisAngle(new THREE.Vector3(0, 1, 0), (bearing * Math.PI) / 180);
+                lamps.head.light.moveTo(nose.toArray());
+                lamps.head.light.intensity = lamps.head.watts * power;
+                const out = 1 - ease.leave(inv(0, 0.7, night));
+                for (const l of lamps.street) l.light.intensity = l.watts * beat * out;
+                lamps.inside.light.intensity = lamps.inside.watts * lerp(0.5, 1, power);
+                Object.assign(c, camera(u, bearing));
+              },
+              {
+                samples: s.id === 'ride' ? 64 : 40, // lit windows far out of focus need more
+                lab: s.id === 'crane' ? { ev: 0.9 + 0.35 * ease.dolly(inv(0.5, 3, t)) } : {},
+              },
+            ); // the eye opens a little as the lit windows get small
+          },
+        })),
+      });
+
+      // Distances are ten times life, so an f-number ten times smaller gives the focus a real lens would have on a real model.
+      const CAMERA = {
+        street: (u) => ({
+          pos: at(1.255, -37 + 1.2 * u, 0.115),
+          look: at(1.16, 22, 0.2),
+          lens: 27,
+          stop: 0.9,
+          focus: at(0.985, HALT + 1, 0.12),
+          shake: handheld(u, 0.25),
+        }),
+        ride: (u, bearing) => ({
+          pos: at(1.72, bearing + 13 + 3 * u, 0.17),
+          look: at(TRACK, bearing + 15.5 + 2 * u, 0.15),
+          lens: 45,
+          stop: 1.1,
+          focus: at(1.17, bearing + 15.5, 0.16),
+          shake: handheld(u * 2.2, 0.5),
+        }),
+        crane: (u) => {
+          const k = ease.dolly(inv(-0.5, 4.4, u)),
+            far = Math.exp(lerp(Math.log(1.45), Math.log(8.5), k)) + 0.03 * u,
+            look = [lerp(0, 0.2, k), lerp(0.8, -0.2, k), 0];
+          return {
+            pos: orbit(look, far, lerp(-34, 13, k), lerp(8, 23, k)),
+            look,
+            lens: 50,
+            stop: lerp(0.9, 0.34, k),
+            focus: at(lerp(0.2, 1.2, k), 0, lerp(0.8, 0.1, k)),
+          };
+        },
+        halt: (u) => ({
+          pos: at(1.86, HALT + 3, 0.45 - 0.012 * u),
+          look: at(0.95, HALT + 2, 0.15),
+          lens: 38,
+          stop: 1,
+          focus: at(0.95, HALT, 0.16),
+        }),
+      };
+    </script>
+  </body>
+</html>

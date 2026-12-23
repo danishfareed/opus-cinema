@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>When does it land?</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+  </head>
+  <body>
+    <main id="film"></main>
+    <script type="module">
+      import { film, ease, tween, track, inv, lerp, noise, hash, handheld } from 'opus';
+      import { cinema, orbit } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { THREE, mesh } from 'opus/props.js';
+      import { size, fps, shots, cues, travel } from './timeline.js';
+      import { SPAN, inkedBird, birdPaint, birdMesh, pose, nib } from './bird.js';
+      import { SHEET, paintRoute, paintAir, sheet, inkMask, write } from './paint.js';
+      import { dipPen, hold } from './pen.js';
+
+      const start = Object.fromEntries(shots.map((s, i) => [s.id, shots.slice(0, i).reduce((a, b) => a + b.dur, 0)]));
+      const PAGE = { w: 2.2, h: 3.6, z: 0.1 };
+      const PX = 2048 / PAGE.w; // the notebook page, and ink pixels per unit on it
+      const onPage = (px, py) => [px / PX - PAGE.w / 2, 0, py / PX - PAGE.h / 2 + PAGE.z];
+      let desk, air, ink, wash, route, answer;
+
+      const leaf = (w, h, material) => mesh(new THREE.PlaneGeometry(w, h, 24, 32).rotateX(-Math.PI / 2), material);
+      /** Paper is never quite flat. bend lifts the ends, twist lifts two opposite corners. */
+      function curl({ geometry: g }, bend, twist = 0) {
+        const p = g.attributes.position;
+        const r = (g.userData.rest ??= p.array.slice());
+        for (let i = 0; i < p.count; i++) {
+          const x = r[i * 3];
+          const z = r[i * 3 + 2];
+          p.setY(i, bend * (x * x * 0.22 + z * z * 0.08) + twist * x * z * 0.1);
+        }
+        p.needsUpdate = true;
+        g.computeVertexNormals();
+      }
+      /** What is on both notebook pages: whose portrait this is, and when. */
+      function caption(x, month) {
+        write(x, 'Common swift,', 520, 2090, 116);
+        write(x, month, 520, 2220, 116);
+      }
+      function question(x) {
+        write(x, 'When does', 420, 850, 300);
+        write(x, 'it land?', 420, 1130, 300);
+        caption(x, 'July');
+        write(x, 'tiny feet', 1110, 2225, 116);
+        x.lineWidth = 6;
+        x.lineCap = 'round';
+        x.beginPath(); // Apus means "without foot"
+        x.moveTo(1300, 2110);
+        x.quadraticCurveTo(1320, 1870, 1085, 1790);
+        x.moveTo(1128, 1762);
+        x.lineTo(1085, 1790);
+        x.lineTo(1118, 1830);
+        x.stroke();
+      }
+      const ANSWER = [
+        ['Ten months', 340, 870],
+        ['later', 340, 1130],
+      ];
+      /** The answer at progress k (0..2: one per line). Returns where the pen is on the page. */
+      function reply(x, k, dot) {
+        caption(x, 'May');
+        let end = ANSWER[0].slice(1);
+        ANSWER.forEach(([text, px, py], i) => {
+          const q = inv(0, 1, k - i);
+          if (q > 0 || i === 0) end = [px + write(x, text, px, py, 270, q) * q, py];
+        });
+        if (dot > 0) {
+          x.beginPath();
+          x.arc(842, 1118, 15 * dot, 0, 7);
+          x.fill();
+        }
+        return end;
+      }
+
+      // ---- the journey, as functions of film time
+      const fallen = (T) => 26 * Math.max(0, T - cues.drop) ** 2.3; // slow to let go, then gone
+      const swing = (T) => ease.dolly(inv(cues.drop + 0.2, cues.away + 0.7, T)); // the camera goes from above to behind
+      // a burst of wingbeats, then a long glide
+      const beats = (T) => 0.42 * Math.sin(T * 34) * Math.max(0, Math.sin((T - cues.away) * 2.1 + 1.2)) ** 3;
+
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'film', contrast: 1.12, sat: 1.04, grain: 0.2, halation: 0.1, vignette: 0.1 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 24, shutter: 90 });
+          const day = (az, el) =>
+            studio(
+              [
+                // the sun: small, so shadows tell how high the bird is
+                { az, el, w: 3.6, h: 3.6, kelvin: 5200, stops: 1.15, soft: 0.3 },
+                // the window beyond the table: wet paint shows it
+                { az: 172, el: 52, w: 46, h: 40, kelvin: 7600, stops: -2.6, soft: 0.7 },
+              ],
+              { ambient: { top: '#b4c4d8', bottom: '#a09c92', stops: -2.5 } },
+            );
+          const lab = {
+            ev: 0.5,
+            tone: 'agx',
+            contrast: 1.3,
+            saturation: 1.2,
+            bloom: 0.03,
+            halation: 0.04,
+            vignette: 0.16,
+          };
+          // raking, so every fibre shows
+          desk = cam.set({ env: day(-62, 28), background: '#d8d2c4', reach: 1.5, shadow: 2048, lab });
+          air = cam.set({
+            env: day(-42, 60),
+            background: '#bccbd0',
+            reach: 3.8,
+            shadow: 2048,
+            lab: { ...lab, ev: 0.3 },
+          });
+
+          ink = inkedBird();
+          wash = birdPaint(ink);
+          const page = sheet({ ink: inkMask(2048, 3352, question), repeat: [4, 6.5] });
+          const flat = desk.add(leaf(PAGE.w, PAGE.h, page));
+          flat.position.z = PAGE.z;
+          desk.bird = desk.add(birdMesh(wash));
+          desk.pen = desk.add(dipPen());
+
+          air.page = air.add(leaf(PAGE.w, PAGE.h, page));
+          air.bird = air.add(birdMesh(wash));
+          air.pen = air.add(dipPen());
+          route = paintRoute(cam.renderer).map((r) => air.add(leaf(SHEET.w, SHEET.h, sheet(r))));
+          route.forEach((m, i) => curl(m, 0.25 + 0.3 * hash(i, 3), (hash(i, 4) - 0.5) * 1.6));
+          answer = inkMask(2048, 3352);
+          air.last = air.add(leaf(PAGE.w, PAGE.h, sheet({ ink: answer, repeat: [4, 6.5] })));
+          air.ground = air.add(
+            mesh(
+              new THREE.PlaneGeometry(60, 84),
+              new THREE.MeshBasicMaterial({ map: paintAir(cam.renderer), toneMapped: false }),
+              { rot: [-90, 0, 0], cast: false, receive: false },
+            ),
+          );
+          air.scene.fog = new THREE.Fog('#bccbd0', 16, 46);
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            ink.draw(T);
+            wash.userData.dry.value = ease.soft(inv(1.2, cues.drop + 0.6, T));
+            wash.userData.wet.value = track(T, [
+              [0, 0.42],
+              [start.fall, 0.86, ease.linear],
+              [cues.drop + 0.3, 1.05, ease.soft],
+            ]);
+            if (s.id === 'nib' || s.id === 'cling') atDesk(s, t, T);
+            else inAir(s, t, T);
+          },
+        })),
+      });
+
+      function atDesk(s, t, T) {
+        desk.shoot(t, (u, c) => {
+          const now = T - t + u;
+          const n = nib(now);
+          const held = tween(now, cues.lift, cues.snap, 0, 0.17, ease.glide);
+          const free = now - cues.snap;
+          // let go, it trembles and stays a little proud
+          const tip = free < 0 ? held : 0.045 + 0.125 * Math.exp(-free * 6) * Math.cos(free * 24);
+          pose(desk.bird, { tip });
+          desk.bird.position.y = 0.003;
+          const x = n.p[0] * SPAN - held * 0.22;
+          const z = n.p[1] * SPAN;
+          const away = 1.1 * ease.leave(inv(0, 0.45, free));
+          hold(
+            desk.pen,
+            [x + away * 0.4, 0.004 + n.up + held + away, z + away * 0.2],
+            62 + 3 * noise(now * 0.7, 4),
+            42 + 2 * noise(now * 0.9, 5),
+          );
+          if (s.id === 'nib')
+            Object.assign(c, {
+              pos: [0.12 - 0.05 * u, 2.95 - 0.05 * u, 1.42 - 0.05 * u],
+              look: [0.04, 0, 0.0],
+              lens: 46,
+              stop: 5.6,
+              focus: [0.1, 0, 0],
+              shake: handheld(u, 0.2, 3),
+            });
+          else
+            Object.assign(c, {
+              pos: [0.47 - 0.05 * u, 0.56, 0.84],
+              look: [0.548, 0.03, 0.128],
+              lens: 92,
+              stop: 11,
+              focus: [0.57, 0.05, 0.165],
+              shake: handheld(u, 0.15, 5),
+            });
+        });
+      }
+
+      function inAir(s, t, T) {
+        const landing = s.id === 'land';
+        const writing = 2 * inv(cues.word, cues.dot - 0.12, T);
+        let nibAt = [0, 0];
+        if (landing)
+          answer.redraw((x, w, h) => {
+            x.fillStyle = '#000';
+            x.fillRect(0, 0, w, h);
+            x.fillStyle = '#fff';
+            nibAt = reply(x, writing, ease.arrive(inv(cues.dot, cues.dot + 0.1, T)));
+          });
+        air.shoot(
+          t,
+          (u, c) => {
+            const now = T - t + u;
+            const go = travel(now) * SHEET.pitch;
+            const q = swing(now);
+            const sway = (now - cues.away) * 1.9;
+            const flying = landing ? 1 - ease.soft(inv(cues.touch - 0.45, cues.touch, now)) : q;
+            const bank = flying * 0.3 * Math.sin(sway);
+            pose(air.bird, { flap: flying * (0.16 + beats(now)), bow: 0.1 * flying });
+            air.bird.position.set(flying * 0.26 * Math.sin(sway - 0.9), 0.003 + 0.14 * flying, 0);
+            air.bird.rotation.set(0.05 * flying, -bank * 0.35, -bank);
+
+            const d = fallen(now);
+            const p = air.page;
+            p.visible = !landing && d < 60; // the first page simply leaves
+            p.position.set(0.12 * d, -d, PAGE.z + 0.32 * d);
+            p.rotation.set(0.16 * Math.sin(d * 0.22), 0.05 * d, 0.22 * Math.sin(d * 0.3));
+            curl(p, Math.min(0.8, d * 0.5), Math.min(1.2, d * 0.4));
+            const low = lerp(-9, -1.25, ease.dolly(inv(cues.drop, cues.away + 0.5, now)));
+            route.forEach((m, i) => {
+              const z = go - (i + 0.55) * SHEET.pitch;
+              const wet = m.material.userData;
+              m.visible = !landing && now > cues.drop;
+              m.position.set(0.3 * (hash(i, 6) - 0.5), low + 0.1 * Math.sin(now * 1.7 + i * 2.1), z);
+              m.rotation.set(
+                0.05 * Math.sin(now * 1.3 + i),
+                0.14 * (hash(i, 7) - 0.5),
+                0.05 * Math.sin(now * 1.1 + i * 1.7),
+              );
+              wet.wet.value = ease.soft(inv(-9, -1.2, z));
+              wet.dry.value = inv(-2.5, 2, z); // each country is painted as the bird comes to it
+            });
+            air.ground.position.set(3, low - 9, go * 0.8 - 22);
+
+            const up = 1 - ease.arrive(inv(start.land - 0.35, cues.touch, now));
+            const l = air.last; // and the last page rises to meet it
+            l.visible = landing;
+            l.position.set(0, -15 * up, PAGE.z);
+            l.rotation.y = 0.5 * up;
+            curl(l, 0.5 * inv(cues.touch, start.land, now));
+            const at = onPage(...nibAt);
+            const out = ease.leave(inv(cues.dot + 0.12, cues.dot + 0.6, now));
+            const k = now * 40;
+            const wiggle = nibAt[1] ? 0.05 : 0; // the hand makes loops while it writes
+            air.pen.visible = landing && now > cues.touch - 0.1;
+            const coming = 1 - ease.arrive(inv(cues.touch - 0.05, cues.word, now));
+            const nibTo =
+              now > cues.dot - 0.1
+                ? onPage(842, 1118)
+                : [at[0] + wiggle * 0.4 * Math.cos(k), 0, at[2] - wiggle * (1 + Math.sin(k))];
+            hold(
+              air.pen,
+              [nibTo[0] + 0.9 * (out + coming), 0.004 + 0.8 * (out + coming), nibTo[2] + 0.5 * (out + coming)],
+              62,
+              44,
+            );
+
+            const el = lerp(90, 41, q);
+            const chase = orbit([0, 0, 0], lerp(4.3, 3.3, q), 0, Math.min(el, 89.9));
+            Object.assign(
+              c,
+              {
+                fall: {
+                  pos: chase,
+                  look: [0, lerp(0, -0.5, q), lerp(0, -0.75, q)],
+                  lens: lerp(50, 31, q),
+                  stop: 4,
+                  focus: [0, 0, 0],
+                  shake: handheld(u, 0.35 * q, 6),
+                },
+                close: {
+                  pos: [-0.72 + 0.1 * u, 0.6, -1.0],
+                  look: [0.05, -0.1, 0.02],
+                  lens: 56,
+                  stop: 4,
+                  focus: [-0.05, 0, -0.12],
+                  shake: handheld(u, 0.5, 8),
+                },
+                year: {
+                  pos: orbit([0, -1.2, 2.5 - u], 18, 32 + 3 * u, 56),
+                  look: [0, -1.2, 2.5 - u],
+                  lens: 42,
+                  stop: 4,
+                  focus: [0, 0, 0],
+                  shake: null,
+                },
+                land: {
+                  pos: [0, 4.45 - 0.06 * u, 0.12],
+                  look: [0, 0, 0.119],
+                  lens: 50,
+                  stop: 4,
+                  focus: [0, 0, 0],
+                  shake: null,
+                },
+              }[s.id],
+            );
+          },
+          { samples: s.id === 'close' ? 40 : 24 },
+        ); // sheets rush past the lens here: more samples, smoother streaks
+      }
+    </script>
+  </body>
+</html>

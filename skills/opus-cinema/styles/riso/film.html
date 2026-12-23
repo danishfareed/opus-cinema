@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Moth Market</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+  </head>
+  <body>
+    <main
+      id="film"
+      aria-label="A risograph poster prints itself, ink by ink: a night market where moths buy light, until the sun comes up."
+    ></main>
+    <script type="module">
+      import { film, ease, lerp, inv, tween, track, clamp, hash, onTwos } from 'opus';
+      import { size, fps, shots, cues } from './timeline.js';
+      import { Plates, press } from './press.js';
+      import { street, counter, queue, bulb, box, oval, DRESS, ROOFS } from './street.js';
+      import { moth, flying } from './moth.js';
+
+      let P, machine;
+      const TONIGHT = () => P.text('TONIGHT', 540, 470, P.fit('TONIGHT', 880), { blue: 0, pink: 0 });
+      const TITLE = () =>
+        P.text('MOTH', 540, 400, P.fit('MOTH', 820), { blue: 0, pink: 1 }).text(
+          'MARKET',
+          540,
+          590,
+          P.fit('MARKET', 820),
+          {
+            blue: 0,
+            pink: 1,
+          },
+        );
+
+      const NIGHT = { blue: 0.92, pink: 0 };
+
+      const draw = {
+        // First ink. The drum is already half way down the page when the film starts.
+        night: ({ T, n }) => {
+          street(P, { drawing: n });
+          counter(P, { drawing: n });
+          TONIGHT();
+          return { rolled: { blue: [-99, tween(T, 0, 0.95, 780, 2100, ease.glide)], pink: [0, 0], yellow: [0, 0] } };
+        },
+        // Second ink. Blue has left holes for it: lamps, awning, faces.
+        market: ({ T, n }) => {
+          const t = T - cues.pink;
+          street(P, { drawing: n, lamps: (i) => (t > 0.12 + i * 0.045 ? 1 : 0), stall: 1 });
+          moth(P, 540, 1330, 1.75, {
+            face: 1,
+            look: [0.5 * Math.sin(n * 0.25), 0.3],
+            inks: DRESS.seller,
+            drawing: n,
+            seed: 2,
+          });
+          counter(P, { drawing: n, stall: 1 });
+          queue(P, { drawing: n, arrive: (i) => ease.arrive(inv(0.35 + i * 0.16, 1.1 + i * 0.16, t)) });
+          if (T < cues.title) TONIGHT();
+          else TITLE();
+          return {
+            rolled: { pink: [-99, tween(T, cues.pink, cues.pink + 0.42, 200, 2000, ease.glide)], yellow: [0, 0] },
+          };
+        },
+        bulbs: ({ t, n }) => {
+          const swing = 0.16 * Math.sin(t * 7 + 0.6);
+          P.fill(box(0, 0, 1080, 1920), NIGHT);
+          P.glow(540 - 700 * swing, 860, 900, { power: 1 }).glow(540 - 700 * swing, 860, 480, { power: 0.9 });
+          P.at(540, -60, 1, swing, () => {
+            P.line(new Path2D('M0 -100V640'), 14, { blue: 1, pink: 1 });
+            bulb(P, 0, 800, 8.2, { lit: 1 });
+          });
+          for (const k of [0, 1]) {
+            const a = n * (0.5 + k * 0.12) + k * 3;
+            flying(P, 540 + (420 - 60 * k) * Math.cos(a), 900 + 260 * Math.sin(a), 0.9 - k * 0.2, {
+              flap: n % 2,
+              turn: a,
+              inks: DRESS.night[0],
+              drawing: n,
+            });
+          }
+          word(['BULBS']);
+          return { pitch: 22 };
+        },
+        moon: ({ t, n }) => {
+          const cut = ease.arrive(inv(cues.slice, cues.slice + 0.17, t)),
+            thud = t >= cues.slice && t < cues.slice + 0.09 ? 12 : 0;
+          P.fill(box(0, 0, 1080, 1920), { blue: 0, pink: 1 });
+          // a very special offer
+          for (let i = 0; i < 24; i++)
+            P.fill(wedge(520, 700, 1700, i * 15 + n * 0.6, i * 15 + n * 0.6 + 7.5), { pink: 0.5 });
+          P.fill(box(70, 1040 + thud, 940, 62, 14), { blue: 1, pink: 1 });
+          moon(520, 706 + thud, 334, true);
+          P.at(690 + 70 * cut, 1040 + thud, 1, 0.2 * cut, () =>
+            P.at(-690, -1040, 1, 0, () => moon(520, 706, 334, false)),
+          );
+          P.at(676, lerp(-420, 420, cut) + thud, 1, 0, cleaver);
+          word(['SLICED', 'MOON'], { blue: 1, pink: 1 });
+          return { pitch: 20 };
+        },
+        // Three faces, one bulb. The eyes do all the acting.
+        eyes: ({ t, n }) => {
+          const x = track(t, [
+            [cues.eyes, 250],
+            [cues.eyes + 0.2, 250],
+            [cues.left, 830],
+            [cues.left + 0.14, 830],
+            [cues.glance - 0.16, 480],
+          ]);
+          const dawn = ease.glide(inv(cues.glance, cues.sun + 0.1, t)),
+            seen = t >= cues.glance;
+          P.fill(box(0, 0, 1080, 1920), NIGHT);
+          P.glow(x, 1330, 1050, { power: 1 });
+          P.glow(x, 1330, 420, { power: 0.9 });
+          if (dawn > 0)
+            P.glow(1150, 200, 300 + 1300 * dawn, { power: dawn, lamp: 'yellow' }).glow(1150, 200, 900 * dawn, {
+              power: dawn,
+              lamp: 'yellow',
+            });
+          [
+            [900, 690, 4.1, 1],
+            [180, 760, 4.3, 2],
+            [540, 850, 4.9, 0],
+          ].forEach(([fx, fy, s, k], i) => {
+            const late = 0.083 * i,
+              up = t >= cues.glance + late,
+              look = up ? [0.95, -0.95] : [clamp((x - fx) / 420, -1, 1), 0.85];
+            const lid = !seen && Math.abs(t - cues.left - 0.1 - i * 0.2) < 0.05 ? 1 : 0; // one blink each
+            moth(P, fx, fy + 96 * s + 10 * Math.sin(n * 0.5 + i * 2) - (up ? 26 : 0), s, {
+              face: 1,
+              look,
+              lid,
+              drawing: n,
+              seed: 30 + i,
+              pattern: k,
+              inks: FACES[i],
+              droop: up ? 0 : 0.35,
+            });
+          });
+          P.glow(x, 1280, 520, { power: 0.75 }); // the bulb lights the coats in front of it
+          P.at(x, 1330, 1, 0.1 * Math.sin(n * 0.6), () => {
+            bulb(P, 0, 0, 3.6, { lit: 1, turn: Math.PI });
+            P.line(new Path2D('M0 90 C10 260 -60 420 -20 700'), 64, { blue: 0, pink: 1 });
+          });
+          return { pitch: 18 };
+        },
+        // Third ink. It comes from below, like the thing it prints.
+        sun: ({ T, t, n }) => {
+          const rise = ease.arrive(inv(cues.sun, cues.poster, t)),
+            y = lerp(1500, 860, rise),
+            night = 1 - ease.glide(inv(cues.sun + 0.1, cues.poster - 0.3, t));
+          P.fill(box(0, 0, 1080, 1920), {
+            blue: {
+              from: [0, 0],
+              to: [0, 1920],
+              stops: [
+                [0, 0.92 * night],
+                [1, 0.35 * night],
+              ],
+            },
+            pink: {
+              from: [0, 300],
+              to: [0, 1700],
+              stops: [
+                [0, 0.12],
+                [1, 0.75],
+              ],
+            },
+            yellow: 0.62,
+          });
+          for (let k = 5; k >= 0; k--)
+            P.fill(oval(540, y, 400 + k * 150), {
+              blue: Math.max(0, 0.16 * k * night),
+              pink: 0.08 + 0.1 * k,
+              yellow: 1,
+            });
+          P.fill(oval(540, y, 400), {
+            blue: 0,
+            pink: {
+              from: [540, y - 400],
+              to: [540, y + 400],
+              stops: [
+                [0, 0.1],
+                [1, 0.95],
+              ],
+            },
+            yellow: 1,
+          });
+          P.at(540, 1640, 1.35, 0, () =>
+            P.at(-540, -1100, 1, 0, () => P.fill(ROOFS, { blue: 1, pink: 0.9, yellow: 0 })),
+          );
+          for (let i = 0; i < 46; i++) {
+            const k = inv(-0.6 + hash(i, 61) * 1.1, 1.25 + hash(i, 62) * 0.5, t - cues.sun),
+              side = hash(i, 63) - 0.5;
+            if (k <= 0 || k >= 1) continue;
+            const far = 1 - (1 - k) ** 2,
+              mx = 540 + side * lerp(1500, 760, far) + 60 * Math.sin(k * 9 + i),
+              my = lerp(2050, y + (hash(i, 64) - 0.5) * 760, far);
+            flying(P, mx, my, lerp(2.8, 0.42, far ** 0.8), {
+              flap: (n + i) % 2 ? 0.75 : 0.05,
+              turn: side * -0.9 + 0.2 * Math.sin(k * 9 + i),
+              drawing: n,
+              seed: i,
+              inks: DRESS.night[i % 3],
+            });
+          }
+          return {
+            pitch: 14,
+            rolled: { yellow: [tween(T, cues.sun - 0.04, cues.sun + 0.42, 1500, -60, ease.glide), 9999] },
+          };
+        },
+        // All three. The customers have found something bigger. All but one.
+        poster: ({ t, n }) => {
+          const sad = t >= cues.sigh && t < cues.lamp - 0.17,
+            happy = t >= cues.lamp,
+            near = ease.arrive(inv(cues.child, cues.child + 0.4, t));
+          const look = happy ? [0.7, 0.75] : t >= cues.child + 0.25 ? [0.8, 0.9] : sad ? [0, 0.95] : [0.3, -0.95];
+          P.fill(box(0, 0, 1080, 1920), {
+            yellow: 0.6,
+            pink: {
+              from: [0, 200],
+              to: [0, 1100],
+              stops: [
+                [0, 0.04],
+                [1, 0.42],
+              ],
+            },
+          });
+          P.fill(oval(540, 900, 790), {
+            yellow: 1,
+            pink: {
+              from: [540, 110],
+              to: [540, 1300],
+              stops: [
+                [0, 0.3],
+                [1, 0.75],
+              ],
+            },
+          });
+          street(P, { drawing: n, day: true });
+          moth(P, 540, 1330, 1.75, {
+            face: 1,
+            look,
+            lid: sad ? 0.5 : 0,
+            droop: sad ? 1 : 0.2,
+            inks: DRESS.morning,
+            drawing: n,
+            seed: 2,
+          });
+          counter(P, { drawing: n, day: true });
+          P.at(778, 1350, 1, 0.14, () => {
+            P.line(new Path2D('M-120 86 Q20 70 0 -20'), 28, { blue: 0, pink: 1, yellow: 0.2 });
+            bulb(P, 0, -40, 1.9, { lit: happy ? 1 : 0, day: true, turn: Math.PI });
+            if (happy)
+              for (let i = 0; i < 9; i++)
+                // it still works
+                P.at(0, -100, 1, i * 0.7 + (n % 2) * 0.12, () =>
+                  P.line(new Path2D('M0 -72V-112'), 9, { blue: 1, pink: 1 }),
+                );
+          });
+          if (near > 0)
+            moth(
+              P,
+              lerp(1300, 872, near),
+              1600 - Math.abs(Math.sin(n * 0.9)) * (near < 0.98 ? 50 : 6) - (happy ? 14 : 0),
+              1.2,
+              {
+                pattern: 1,
+                seed: 14,
+                drawing: n,
+                inks: DRESS.child,
+                lean: -0.5,
+              },
+            );
+          P.text('MOTH', 540, 400, P.fit('MOTH', 820), { blue: 1, pink: 1, yellow: 0 }).text(
+            'MARKET',
+            540,
+            590,
+            P.fit('MARKET', 820),
+            {
+              blue: 1,
+              pink: 1,
+              yellow: 0,
+            },
+          );
+          P.text('EVERY NIGHT UNTIL SUNRISE', 540, 655, P.fit('EVERY NIGHT UNTIL SUNRISE', 820), {
+            blue: 1,
+            pink: 0,
+            yellow: 0,
+          });
+          return {};
+        },
+      };
+      const FACES = [
+        {
+          base: { blue: 0.9, pink: 1 },
+          mark: { blue: 0, pink: 1 },
+          skin: { blue: 0.5, pink: 1 },
+          dark: { blue: 1, pink: 1 },
+        },
+        {
+          base: { blue: 0.3, pink: 1 },
+          mark: { blue: 0, pink: 0.1 },
+          skin: { blue: 0.1, pink: 0.55 },
+          dark: { blue: 1, pink: 1 },
+        },
+        {
+          base: { blue: 1, pink: 1 },
+          mark: { blue: 0, pink: 0.2 },
+          skin: { blue: 0, pink: 0.95 },
+          dark: { blue: 1, pink: 1 },
+        },
+      ];
+
+      /** The name of the thing on sale, at the foot of the page. */
+      const word = (lines, inks = { blue: 0, pink: 0 }) =>
+        lines.forEach((s, i) =>
+          P.text(s, 508, 1480 - (lines.length - 1 - i) * 170, Math.min(200, P.fit(s, 820)), inks),
+        );
+      const wedge = (x, y, r, a, b) => {
+        const p = new Path2D(),
+          k = Math.PI / 180;
+        p.moveTo(x, y);
+        p.arc(x, y, r, a * k, b * k);
+        p.closePath();
+        return p;
+      };
+      /** The moon as a loaf: what is left of the cut, or the slice to the right of it. */
+      function moon(x, y, r, rest) {
+        const cut = new Path2D();
+        cut.rect(rest ? x - r - 20 : x + 170, y - r - 20, rest ? r + 190 : r, 2 * r + 40);
+        P.clip(cut, () => {
+          P.fill(oval(x, y, r), {
+            blue: {
+              from: [x - 120, y - 140],
+              r: [r * 0.5, r * 1.45],
+              stops: [
+                [0, 0],
+                [1, 0.75],
+              ],
+            },
+            pink: 0,
+          });
+          for (const [cx, cy, cr] of [
+            [-150, -120, 62],
+            [-40, 60, 84],
+            [-190, 90, 40],
+            [60, -190, 48],
+            [230, -60, 40],
+            [236, 90, 26],
+            [-60, 230, 50],
+            [110, 170, 30],
+          ]) {
+            P.fill(oval(x + cx, y + cy, cr, cr * 0.94), { blue: 0.5 });
+            P.fill(oval(x + cx + cr * 0.14, y + cy + cr * 0.16, cr * 0.8, cr * 0.76), { blue: 0.2 });
+          }
+          P.line(oval(x, y, r - 4), 10, { blue: 1 });
+          P.line(new Path2D(`M${x + 170} ${y - 288}V${y + 288}`), 10, { blue: 1 });
+        });
+      }
+      const BLADE = 'M-80 0 H80 V600 Q0 618 -80 600Z';
+      const cleaver = () => {
+        P.fill(new Path2D(BLADE), {
+          blue: {
+            from: [-80, 0],
+            to: [80, 0],
+            stops: [
+              [0, 0.1],
+              [1, 0.4],
+            ],
+          },
+          pink: 0,
+        });
+        P.line(new Path2D(BLADE), 10, { blue: 1 });
+        P.fill(oval(46, 60, 15), { blue: 0, pink: 1 });
+        P.line(oval(46, 60, 15), 6, { blue: 1 });
+        P.fill(box(-40, -330, 80, 330, 30), { blue: 1, pink: 0.8 });
+      };
+
+      film({
+        size,
+        fps,
+        cues,
+        look: 'none',
+        audio: 'audio/mix.wav',
+        ready(f) {
+          P = new Plates(f.width, f.height);
+          machine = press(f.width, f.height, window.__OC_RENDER__?.scale ?? 1);
+          f.root.prepend(machine.canvas);
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ T }) {
+            const t = onTwos(T, 24),
+              n = Math.round(t * 12); // the drawings change 12 times a second, the drum rolls on every frame
+            P.clear();
+            const how = draw[s.id]({ T, t, n });
+            machine.print(P, { drawing: n, ...how });
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cut paper and ink</title>
+    <style>
+      #film {
+        background: #f1e8d8;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film"><canvas id="c"></canvas></main>
+    <script type="module">
+      import { film, ease, inv, lerp, spring, onTwos, hash, clamp } from 'opus';
+      import { paper, ink, cutout, circle } from 'opus/craft.js';
+      import { size, fps, shots, cues } from './timeline.js';
+
+      let x, W, H, sheet;
+      const leaf = (cx, cy, len, ang, w = 0.34) =>
+        [...Array(26)].map((_, i) => {
+          const k = i / 25,
+            side = k < 0.5 ? 1 : -1,
+            u = k < 0.5 ? k * 2 : 2 - k * 2,
+            r = Math.sin(Math.PI * u) * len * w * side;
+          const c = Math.cos(ang),
+            s = Math.sin(ang);
+          return [cx + u * len * c - r * s, cy + u * len * s + r * c];
+        });
+
+      film({
+        size,
+        fps,
+        cues,
+        look: 'print',
+        audio: 'audio/mix.wav',
+        ready(f) {
+          ({ width: W, height: H } = f);
+          const c = document.querySelector('#c');
+          c.width = W;
+          c.height = H;
+          x = c.getContext('2d');
+          sheet = paper(W, H, { color: [241, 232, 216] });
+        },
+        shots,
+        frame({ T }) {
+          const t = onTwos(T, 24); // drawings change 12 times a second
+          x.drawImage(sheet, 0, 0);
+          const cx = W / 2,
+            ground = H * 0.7,
+            h = 620 * ease.arrive(inv(cues.sprout, 2.1, t)),
+            sway = Math.sin(t * 1.7) * 14;
+          cutout(x, circle(W * 0.74, H * 0.2, 120), { color: '#f2a03d', lift: 0.25, seed: 3 });
+          cutout(
+            x,
+            [
+              [-40, ground],
+              [W * 0.3, ground - 30],
+              [W * 0.7, ground + 20],
+              [W + 40, ground - 10],
+              [W + 40, H + 40],
+              [-40, H + 40],
+            ],
+            { color: '#7a4a2b', lift: 0.35, seed: 5 },
+          );
+          if (h > 4) {
+            ink(
+              x,
+              [...Array(14)].map((_, i) => {
+                const k = i / 13;
+                return [cx + Math.sin(k * 2.2) * 26 + sway * k * k, ground + 20 - h * k];
+              }),
+              { t, width: 13, color: '#2d5a3d', seed: 2 },
+            );
+            [
+              [0.35, 1, 250],
+              [0.52, -1, 280],
+              [0.7, 1, 210],
+            ].forEach(([k, side, len], i) => {
+              const g = spring(t - (0.95 + i * 0.28), { freq: 1.8, damp: 0.55 });
+              if (g > 0.02)
+                cutout(
+                  x,
+                  leaf(
+                    cx + Math.sin(k * 2.2) * 26 + sway * k * k,
+                    ground + 20 - h * k,
+                    len * g,
+                    side > 0 ? -0.55 : Math.PI + 0.55,
+                  ),
+                  { color: ['#4d8b57', '#3f7a4c', '#5d9c62'][i], lift: 0.4, seed: 10 + i },
+                );
+            });
+            const b = spring(t - cues.bloom, { freq: 1.6, damp: 0.5 }),
+              fx = cx + Math.sin(2.2) * 26 + sway,
+              fy = ground + 20 - h;
+            if (b > 0.02) {
+              for (let i = 0; i < 7; i++)
+                cutout(x, leaf(fx, fy, 190 * b, (i / 7) * 6.283 + 0.2, 0.42), {
+                  color: i % 2 ? '#e4572e' : '#ee6c4d',
+                  lift: 0.5,
+                  seed: 30 + i,
+                });
+              cutout(x, circle(fx, fy, 58 * b), { color: '#f7c548', lift: 0.6, seed: 40 });
+            }
+          }
+          for (let i = 0; i < 26; i++) {
+            // rain: ink strokes, position is a formula of time
+            const s = cues.rain + hash(i) * 0.7,
+              k = t - s;
+            if (k < 0) continue;
+            const u = (k * 1.5 + hash(i, 2)) % 1,
+              rx = hash(i, 3) * W * 1.1,
+              ry = lerp(-120, ground + 60, u);
+            ink(
+              x,
+              [
+                [rx, ry],
+                [rx - 10, ry + 74],
+              ],
+              { t, width: 7, color: '#3b6ea5', seed: 60 + i, k: clamp(u * 9) },
+            );
+          }
+        },
+      });
+    </script>
+  </body>
+</html>

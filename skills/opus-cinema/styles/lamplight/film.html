@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Wick</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        color: #ffe9cf;
+        font-family: 'Hedvig Letters Serif', serif;
+      }
+      .line {
+        position: absolute;
+        left: var(--safe-left);
+        right: var(--safe-right);
+        top: 252px;
+        font-size: 104px;
+        line-height: 1.02;
+        letter-spacing: -0.02em;
+      }
+      .logo {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 760px;
+        text-align: center;
+        font-size: 280px;
+        letter-spacing: -0.045em;
+        line-height: 1;
+      }
+      .tag {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 1078px;
+        text-align: center;
+        font-size: 58px;
+        color: #e9b98a;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <section data-shot="strike"><div class="line" id="a">Light it.</div></section>
+      <section data-shot="desk">
+        <div class="line" id="b">Put the phone<br />down.</div>
+      </section>
+      <section data-shot="burn">
+        <div class="line" id="c">Work until it’s<br />gone.</div>
+      </section>
+      <section data-shot="name">
+        <div class="logo" id="d">Wick</div>
+        <div class="tag" id="e">One candle. One task.</div>
+      </section>
+    </main>
+    <script type="module">
+      import { film, ease, tween, track, inv, lerp, clamp, noise, handheld } from 'opus';
+      import { cinema, orbit } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { mat } from 'opus/materials.js';
+      import { THREE, mesh, block, phone, canvasTexture, lathe, book, glowPanel } from 'opus/props.js';
+      import { split, reveal } from 'opus/type.js';
+      import { size, fps, shots, cues } from './timeline.js';
+      import { screen, W, H } from './app.js';
+
+      let room,
+        tex,
+        lamp,
+        rig,
+        L = {};
+      const S0 = Object.fromEntries(
+        (() => {
+          let t = 0;
+          return shots.map((s) => {
+            const r = [s.id, t];
+            t += s.dur;
+            return r;
+          });
+        })(),
+      );
+      // The whole film in two curves. T is film time.
+      const burn = (T) =>
+        T < S0.burn ? 0.002 * T : T < S0.out ? tween(T, S0.burn + 0.15, S0.out - 0.1, 0.012, 1, ease.glide) : 1;
+      const flame = (T) =>
+        T < S0.out
+          ? ease.arrive(inv(cues.strike, cues.strike + 0.55, T)) *
+            (1 + 0.35 * Math.exp(-Math.max(0, T - cues.strike - 0.1) * 5))
+          : 1 - ease.leave(inv(S0.out, S0.out + 0.22, T));
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'film', grain: 0.26, halation: 0.3, vignette: 0.1 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 28 });
+          room = cam.set({
+            env: studio(
+              [
+                { az: 150, el: 28, w: 40, h: 30, kelvin: 8200, stops: -4.6, soft: 0.9 },
+                { az: -95, el: 40, w: 30, h: 60, kelvin: 7400, stops: -5.6, soft: 0.9 },
+              ],
+              { ambient: { color: '#6f86b8', stops: -9.4 } },
+            ),
+            background: '#030304',
+            reach: 2.4,
+            lab: {
+              ev: 0.5,
+              bloom: 0.09,
+              halation: 0.18,
+              vignette: 0.35,
+              tone: 'agx',
+              contrast: 1.14,
+              saturation: 1.12,
+            },
+          });
+          const wood = mat.wood({
+            seed: 5,
+            repeat: [2.2, 1.1],
+            dark: '#2a160b',
+            light: '#6b3f20',
+            varnish: 0.35,
+            rough: 0.42,
+          });
+          room.add(mesh(new THREE.PlaneGeometry(9, 6), wood, { rot: [-90, 0, 0], pos: [0, 0, -0.6] }));
+          tex = canvasTexture(W, H);
+          const ph = phone({ screen: tex, color: '#1c1b1b', nits: 1.5 });
+          rig = new THREE.Group();
+          ph.position.set(0, 0.76, 0);
+          rig.add(ph);
+          rig.rotation.x = (-11 * Math.PI) / 180;
+          room.add(rig);
+          // what it leans on, and what it interrupts: books, a mug, a pencil
+          [
+            [1.55, 0.2, 1.05, '#5a2320', 0, 5],
+            [1.4, 0.15, 1.0, '#233a50', 0.2, -6],
+            [1.46, 0.24, 0.98, '#6b5430', 0.35, 3],
+            [1.22, 0.16, 0.92, '#2b4438', 0.59, -4],
+          ].forEach(([w, h, d, cover, y, r], i) => {
+            const b = book({ w, h, d, cover, seed: i + 2 });
+            b.position.set(0.1, y, -0.8);
+            b.rotation.y = (r * Math.PI) / 180;
+            room.add(b);
+          });
+          room.add(
+            mesh(
+              lathe(
+                [
+                  [0, 0],
+                  [0.24, 0],
+                  [0.27, 0.05],
+                  [0.27, 0.58],
+                  [0.245, 0.58],
+                  [0.245, 0.08],
+                  [0, 0.07],
+                ],
+                { fillet: 0.02 },
+              ),
+              mat.ceramic('#6f7a78', { rough: 0.3 }),
+              { pos: [-0.98, 0, -0.35] },
+            ),
+          );
+          room.add(
+            mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.1, 6), mat.gloss('#c98a1b'), {
+              pos: [0.5, 0.027, 0.72],
+              rot: [0, 28, 90],
+            }),
+          );
+          room.add(
+            mesh(block(1.15, 0.02, 0.82, 0.004), mat.paper('#cfc4ab'), { pos: [0.95, 0.011, 0.55], rot: [0, -14, 0] }),
+          );
+          lamp = room.practical({ pos: [0, 0.95, 0.42], kelvin: 1900, watts: 1, size: 0.16 });
+          // a window at blue hour, far out of focus: the cool note that makes the flame warm
+          const dusk = canvasTexture(256, 336, (x, w, h) => {
+            x.fillStyle = '#000';
+            x.fillRect(0, 0, w, h);
+            x.filter = 'blur(9px)';
+            const g = x.createLinearGradient(0, 0, 0, h);
+            g.addColorStop(0, '#33486e');
+            g.addColorStop(1, '#5d5f7d');
+            x.fillStyle = g;
+            for (const [i, j] of [
+              [0, 0],
+              [1, 0],
+              [0, 1],
+              [1, 1],
+            ])
+              x.fillRect(34 + i * 98, 34 + j * 138, 86, 126);
+          });
+          room.add(
+            mesh(
+              new THREE.PlaneGeometry(2.5, 3.3),
+              new THREE.MeshStandardMaterial({
+                color: '#000',
+                emissive: '#fff',
+                emissiveMap: dusk,
+                emissiveIntensity: 0.16,
+              }),
+              { pos: [1.72, 2.05, -5.2], cast: false },
+            ),
+          );
+          for (const id of ['a', 'b', 'c', 'e']) L[id] = split('#' + id, 'words');
+          L.d = split('#d', 'chars');
+          rig.updateMatrixWorld(true);
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            const F = flame(T),
+              B = burn(T);
+            tex.redraw((x) =>
+              screen(x, {
+                t: T,
+                burn: B,
+                flame: clamp(F),
+                smoke: inv(S0.out + 0.1, S0.out + 1.5, T),
+                task: inv(S0.desk - 0.05, S0.desk, T),
+              }),
+            );
+            const lens = {
+              // each shot is one camera sentence
+              strike: (u) => ({
+                pos: [
+                  track(u, [
+                    [0, 0.34],
+                    [2.5, 0.16, ease.creep],
+                  ]),
+                  0.98,
+                  track(u, [
+                    [0, 1.5],
+                    [2.5, 1.32, ease.creep],
+                  ]),
+                ],
+                look: [0.02, 0.98, 0],
+                lens: 85,
+                stop: 1.6,
+                focus: [0, 0.98, 0.0],
+              }),
+              desk: (u) => ({
+                pos: orbit([0, 0.7, 0], lerp(4.3, 4.6, ease.dolly(u / 2.9)), lerp(-27, -14, ease.dolly(u / 2.9)), 11),
+                look: [0.04, 1.02, 0],
+                lens: 48,
+                stop: 2,
+                focus: [0, 0.9, 0.05],
+                shake: handheld(u, 0.35, 4),
+              }),
+              burn: (u) => ({
+                pos: [lerp(0.14, 0, ease.soft(u / 2.7)), 1.0, lerp(3.75, 3.3, ease.soft(u / 2.7))],
+                look: [0, 0.94, 0],
+                lens: 58,
+                stop: 2.2,
+                focus: [0, 0.8, 0],
+              }),
+              out: (u) => ({
+                pos: [0, 1.0, 3.3 - 0.05 * u],
+                look: [0, 0.94, 0],
+                lens: 58,
+                stop: 2.2,
+                focus: [0, 0.8, 0],
+              }),
+              name: (u) => ({ pos: [0, 1.0, 3.22], look: [0, 0.94, 0], lens: 58, stop: 2.2, focus: [0, 0.8, 0] }),
+            }[s.id];
+            room.shoot(
+              t,
+              (u, c) => {
+                Object.assign(c, lens(u));
+                const K = s.id === 'name' ? 0 : flame(T - t + u);
+                lamp.intensity = 7.5 * K * (0.94 + 0.06 * noise((T - t + u) * 7, 3));
+                lamp.userData.set.base.y = lerp(1.0, 0.45, B);
+              },
+              { lab: s.id === 'name' ? { ev: lerp(0.2, -8, ease.leave(inv(0, 0.35, t))) } : {} },
+            );
+            if (s.id === 'strike') reveal(L.a, t, { at: 0.55, move: 'focus', each: 0.1 });
+            if (s.id === 'desk') reveal(L.b, t, { at: 0.25, move: 'rise', each: 0.07 });
+            if (s.id === 'burn') reveal(L.c, t, { at: 0.2, move: 'rise', each: 0.07 });
+            if (s.id === 'name') {
+              reveal(L.d, t, { at: 0.12, move: 'focus', each: 0.07 });
+              reveal(L.e, t, { at: 0.7, move: 'drift', each: 0.09 });
+            }
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

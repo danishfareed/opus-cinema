@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Opus Cinema: films made of code</title>
+    <meta
+      name="description"
+      content="Short films written, lit, scored and rendered in code by Claude, with the source of each one."
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #ece7dc;
+        --dim: #a59f92;
+        --line: #2d2a26;
+        --key: #ffb45c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #11100e;
+        color: var(--ink);
+        font:
+          17px/1.5 'Iowan Old Style',
+          'Palatino Linotype',
+          Palatino,
+          Georgia,
+          serif;
+      }
+      a {
+        color: var(--key);
+      }
+      header,
+      footer {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 72px 28px 44px;
+      }
+      h1 {
+        font-size: clamp(44px, 8vw, 108px);
+        line-height: 0.95;
+        letter-spacing: -0.035em;
+        font-weight: 500;
+        margin: 0 0 24px;
+        max-width: 12ch;
+      }
+      header p {
+        max-width: 58ch;
+        margin: 0 0 14px;
+        font-size: 20px;
+      }
+      .trailer {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-width: 1264px;
+        margin: 36px 0 0;
+        background: #000;
+      }
+      main {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 0 28px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 56px 28px;
+      }
+      figure {
+        margin: 0;
+        scroll-margin-top: 24px;
+      }
+      figure.wide {
+        grid-column: 1 / -1;
+      }
+      video {
+        width: 100%;
+        height: auto;
+        display: block;
+        background: #000;
+      }
+      h2 {
+        font-size: 28px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        margin: 14px 0 4px;
+      }
+      figcaption p {
+        margin: 0 0 6px;
+      }
+      .feel,
+      .use {
+        color: var(--dim);
+        font-size: 15px;
+      }
+      code {
+        font:
+          13px/1.4 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        color: var(--key);
+        overflow-wrap: anywhere;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 88px;
+        padding-top: 28px;
+        color: var(--dim);
+        font-size: 15px;
+      }
+      :focus-visible {
+        outline: 2px solid var(--key);
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Films made of code</h1>
+      <p>
+        Opus Cinema is a free Claude skill. You say what you want, and it directs, lights, animates, scores and renders
+        a finished video on your own machine.
+      </p>
+      <p>
+        No stock footage, no image or video generators. Turn the sound on.
+        <a href="https://github.com/danishfareed/opus-cinema">Get it on GitHub</a>
+      </p>
+      <video
+        class="trailer"
+        src="films/trailer.mp4"
+        poster="films/trailer.jpg"
+        width="1920"
+        height="1080"
+        preload="none"
+        playsinline
+        controls
+        aria-label="Trailer"
+      ></video>
+    </header>
+    <main>
+      <!--CARDS-->
+    </main>
+    <footer>MIT licence. The brands, products and people in these films are invented.</footer>
+    <script>
+      // one film at a time
+      addEventListener(
+        'play',
+        (e) => document.querySelectorAll('video').forEach((v) => v !== e.target && v.pause()),
+        true,
+      );
+    </script>
+  </body>
+</html>

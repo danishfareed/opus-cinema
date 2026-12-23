@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A place made of rules</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        font-family: Newsreader, serif;
+        color: #fff3e2;
+      }
+      .line {
+        position: absolute;
+        left: var(--safe-left);
+        right: var(--safe-right);
+        top: 300px;
+        font-size: 104px;
+        line-height: 1.02;
+        letter-spacing: -0.025em;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <section data-shot="dawn"><div class="line" id="a">Before anyone is awake.</div></section>
+    </main>
+    <script type="module">
+      import { film, ease, tween } from 'opus';
+      import { cinema } from 'opus/camera.js';
+      import { split, reveal } from 'opus/type.js';
+      import { size, fps, shots, cues } from './timeline.js';
+
+      // Ridges of mist-filled hills. Far layers fade into the colour of the sky behind them: that is depth.
+      const frag = /* glsl */ `
+uniform float uSun, uDrift;
+vec3 scene(vec2 uv, vec2 frag) {
+  vec3 sun = normalize(vec3(.12, uSun, -1.));
+  vec3 d = normalize(vec3(uv.x, uv.y + .12, -2.6));
+  vec3 sky = skyColor(vec3(d.x, max(d.y, .004), d.z), sun, 1.2), c = sky + sunDisc(d, sun);
+  for (int i = 0; i < 7; i++) {
+    float f = float(i), near = f / 6.;
+    float x = uv.x * mix(1.4, .7, near) + f * 7.3 + uDrift * mix(.05, .5, near);
+    float ridge = mix(-.02, -1.25, pow(near, 1.15)) + (fbm(vec2(x, f), 6) - .5) * mix(.28, .7, near) + .025 * near * (vnoise(vec2(x * 60., f)) - .5);
+    float inside = smoothstep(.004, -.004, uv.y - ridge);
+    vec3 haze = skyColor(normalize(vec3(uv.x, .03, -2.6)), sun, 1.2);
+    vec3 land = mix(haze, vec3(.006, .009, .013), pow(near, .75) * .96);
+    float mist = exp(-max(ridge - uv.y, 0.) * 5.) * fbm(vec2(x * 1.6 - uDrift * .4, uv.y * 5. + f), 4);
+    c = mix(c, land, inside);
+    c += inside * haze * (1. - exp(-(ridge - uv.y) * 2.2)) * (1. - near) * .75 * (.6 + mist);
+  }
+  return c * 1.5;
+}`;
+
+      let world, a;
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'film', halation: 0.2, vignette: 0.2 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps });
+          world = cam.world({
+            frag,
+            uniforms: { uSun: 0, uDrift: 0 },
+            samples: 6,
+            lab: { ev: -0.35, bloom: 0.12, halation: 0.2, contrast: 1.08 },
+          });
+          a = split('#a', 'words');
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, dur }) {
+            world.shoot(t, (u) => ({ uSun: tween(u, 0, dur, -0.02, 0.11, ease.creep), uDrift: u * 0.1 }));
+            reveal(a, t, { at: cues.line, move: 'focus', each: 0.12 });
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

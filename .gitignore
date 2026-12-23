@@ -1,0 +1,9 @@
+out/
+dist/
+node_modules/
+.DS_Store
+mix.wav
+*.beats.json
+**/assets/clips/
+tools/trailer/films.json
+site/

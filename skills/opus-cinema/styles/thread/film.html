@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Text me when you're home</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+  </head>
+  <body>
+    <main id="film"></main>
+    <script type="module">
+      import { film, ease, tween, track, inv, lerp, handheld, spring } from 'opus';
+      import { cinema } from 'opus/camera.js';
+      import { canvasTexture, THREE } from 'opus/props.js';
+      import { size, fps, shots, cues, travel, MONTH, END } from './timeline.js';
+      import { bend, coil, dots, home, measure, upTo, thread, words } from './line.js';
+      import { frag } from './glass.js';
+
+      const FONT = '500 100px "Rethink Sans"',
+        PX = 1500; // canvas pixels per phone width
+      const X0 = -0.36; // where the thread hangs
+      let glass, ask, end, years;
+
+      /** One page of the conversation as a mask: red = letters, green = thread, blue = its height. */
+      const page = (paint) => {
+        const t = canvasTexture(PX, PX * 1.8);
+        t.colorSpace = THREE.NoColorSpace;
+        t.paint = (...a) =>
+          t.redraw((x, w, h) => {
+            x.globalCompositeOperation = 'source-over';
+            x.fillStyle = '#000';
+            x.fillRect(0, 0, w, h);
+            x.scale(PX, PX);
+            x.translate(0.5, 0.5);
+            paint(x, ...a);
+          });
+        return t;
+      };
+
+      // ---------------------------------------------------------------- the conversation
+      const DOWN = [0, 1],
+        RIGHT = [1, 0],
+        UP = [0, -1];
+      function paintAsk(x, T) {
+        const box = coil({ at: [X0, 0.02], along: DOWN, up: RIGHT, length: 0.62, depth: 0.8 });
+        thread(x, [[X0, -0.6], ...box.pts, [X0, 1.4]]);
+        words(x, box, ['Text me', 'when you’re', 'home.'], 0.138, FONT);
+        const seen = ease.arrive(inv(cues.seen, cues.seen + 0.3, T)); // read, and not answered
+        x.fillStyle = '#f00';
+        x.globalAlpha = seen * 0.9;
+        x.translate(X0 + 0.09, 0.86);
+        x.scale(0.00062, 0.00062);
+        x.font = FONT;
+        x.fillText('Seen 23:12', 0, 0);
+      }
+      const WORD = [-0.2, 0.05],
+        written = (T) => tween(T, cues.write, cues.wrote, 0, 1, (q) => 0.45 * q + 0.55 * ease.glide(q));
+      const past = (T) => 1 - 0.62 * ease.soft(inv(cues.write, cues.write + 0.5, T)); // the silence dims once somebody speaks
+      function paintEnd(x, T) {
+        const y = 0.05,
+          tail = [0.4, y];
+        const ring = [cues.stop1 + 0.12, cues.flat].reduce(
+          (a, at) => a + (T > at ? 0.016 * Math.exp(-(T - at) * 9) * Math.cos((T - at) * 62) : 0),
+          0,
+        ); // pulled tight, a thread hums
+        const hop = (i, on, off) => {
+          // a loop rises, bounces in turn, and is pulled flat when the person stops
+          const up =
+            ease.arrive(inv(on + i * 0.07, on + i * 0.07 + 0.22, T)) * (1 - ease.snap(inv(off, off + 0.16, T)));
+          return up * (0.78 + 0.22 * Math.sin((T - on) * 9.5 - i * 1.25));
+        };
+        const silent = bend(
+          [
+            [X0, -0.6],
+            [X0, y, 0.2],
+            [-0.12, y],
+          ],
+          0.2,
+        ).slice(0, -1);
+        let pts = [...silent];
+        if (T < cues.write) {
+          const open =
+            ease.arrive(inv(cues.sorry, cues.sorry + 0.34, T)) * (1 - ease.leave(inv(cues.pull, cues.flat, T)));
+          if (open > 0.001) {
+            const box = coil({ at: [-0.31, y], along: RIGHT, up: UP, length: 0.58, depth: 0.25, open });
+            words(x, box, ['I’m sorry.'], 0.122, FONT);
+            pts.push(...box.pts);
+          } else
+            pts.push(
+              ...dots(
+                [-0.28, y],
+                0.19,
+                [0, 1, 2].map((i) => Math.max(hop(i, cues.type1, cues.stop1), hop(i, cues.type2, cues.sorry - 0.08))),
+                ring,
+              ),
+            );
+          return thread(x, [...pts, tail]);
+        }
+        // the answer is not typed. The line writes it, and then goes on to the next message
+        const word = home(WORD, 0.089),
+          S = measure([...pts, ...word.pts]),
+          before = measure(pts).at(-1),
+          k = written(T);
+        const faded = past(T);
+        if (T < cues.kettle)
+          return thread(
+            x,
+            k < 1
+              ? upTo([...pts, ...word.pts], lerp(before, S.at(-1), k))
+              : [
+                  ...pts,
+                  ...word.pts,
+                  ...upTo([word.exit, tail], ease.arrive(inv(cues.wrote, cues.wrote + 0.3, T)) * 0.06),
+                ],
+            faded,
+            before,
+          );
+        const box = coil({
+          at: [X0, 0.4],
+          along: DOWN,
+          up: RIGHT,
+          length: 0.44,
+          depth: 0.74,
+          open: spring(T - cues.kettle - 0.12, { freq: 1.7, damp: 0.78 }),
+        });
+        const next = bend([word.exit, [0.43, y], [0.43, 0.25], [X0, 0.25], [X0, 0.36]], 0.085),
+          all = [...pts, ...word.pts, ...next];
+        const grown = ease.dolly(inv(cues.kettle - 0.25, cues.kettle + 0.12, T));
+        thread(
+          x,
+          T < cues.kettle + 0.12
+            ? upTo(all, lerp(S.at(-1), measure(all).at(-1), grown))
+            : [...all, ...box.pts, [X0, 1.4]],
+          faded,
+          before,
+        );
+        words(x, box, ['Kettle’s', 'on.'], 0.165, FONT);
+      }
+
+      // ---------------------------------------------------------------- the camera
+      const camera = {
+        ask: (u, T) => ({
+          // the focus falls to "Seen"
+          pos: [lerp(0.34, 0.28, u / 1.7), lerp(-1.18, -1.24, u / 1.7), 0.72],
+          at: [0.04, -0.47, 0],
+          mm: 24,
+          stop: 0.42,
+          roll: 0.09,
+          sharp: [0, tween(T, cues.seen - 0.12, cues.seen + 0.3, -0.4, -0.83, ease.glide), 0],
+        }),
+        years: (u, T) => {
+          const y = travel(T);
+          return { pos: [0.04, -y, 0.3], at: [-0.01, -y + 1.0, 0.0], mm: 22, stop: 1.1, sharp: [0, -y + 0.6, 0] };
+        },
+        dots: (u) => ({
+          pos: [lerp(0.14, 0.08, u / 1.9), -END - 0.7, 0.56],
+          at: [0.01, -END - 0.07, 0],
+          mm: 32,
+          stop: 0.42,
+          sharp: [0, -END - 0.05, 0],
+          roll: -0.06,
+        }),
+        sorry: (u) => ({
+          pos: [-0.26, -END - 0.42, 0.88],
+          at: [0.01, -END, 0],
+          mm: 27,
+          stop: 0.42,
+          sharp: [0.04, -END + 0.08, 0],
+          roll: -0.1,
+        }),
+        home: (u, T) => {
+          // rides along while the line writes, then backs away and keeps going until the kitchen is in the picture
+          const k = ease.creep(inv(cues.write - 0.1, cues.wrote, T)),
+            out = tween(T, cues.wrote - 0.25, cues.wrote + 0.45, 0, 1, ease.dolly),
+            far = tween(T, cues.kettle - 0.3, cues.lamp + 1.1, 0, 1, ease.dolly);
+          const x = lerp(lerp(-0.16, 0.3, k), 0.03, out),
+            y = lerp(0.0, 0.04, out),
+            look = lerp(y, 0.3, far);
+          return {
+            pos: [
+              x + lerp(0.1, 0.03, out) + 0.08 * far,
+              -END - look - lerp(lerp(0.22, 0.34, out), 0.6, far),
+              lerp(lerp(0.5, 1.1, out), 1.58, far),
+            ],
+            at: [x, -END - look, 0],
+            mm: 27,
+            stop: lerp(0.36, 0.5, far),
+            sharp: [x, -END - lerp(y, 0.4, far), 0],
+            roll: lerp(0.1, 0.02, out),
+          };
+        },
+      };
+      const aim = ({ pos, at, sharp, mm, stop, roll = 0 }, shake) => {
+        // focus is measured along the axis of the lens
+        const f = new THREE.Vector3(...at).sub(new THREE.Vector3(...pos)).normalize(),
+          to = new THREE.Vector3(...sharp).sub(new THREE.Vector3(...pos));
+        return {
+          uPos: pos,
+          uAt: [at[0] + shake.x * 0.012, at[1] + shake.y * 0.012, at[2]],
+          uRoll: roll,
+          uGlass: [mm, stop, to.dot(f)],
+        };
+      };
+
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'film', grain: 0.2, halation: 0.25, vignette: 0.1 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps });
+          ask = page(paintAsk);
+          end = page(paintEnd);
+          years = canvasTexture(1200, 1200, (x) => {
+            x.fillStyle = '#000';
+            x.fillRect(0, 0, 1200, 1200);
+            x.fillStyle = '#f00';
+            x.font = '600 230px "Rethink Sans"';
+            x.letterSpacing = '-8px';
+            ['one winter', 'two winters', 'three winters'].forEach((w, i) => {
+              x.save();
+              x.translate(20, 200 + i * 400 + 78);
+              x.fillText(w, 0, 0, 1160);
+              x.restore();
+            });
+          });
+          years.colorSpace = THREE.NoColorSpace;
+          glass = cam.world({
+            frag,
+            samples: 24,
+            uniforms: {
+              tAsk: ask,
+              tEnd: end,
+              tYears: years,
+              uEnd: END,
+              uYear: END - 0.44 - MONTH * 24,
+              uPos: [0, 0, 1],
+              uAt: [0, 0, 0],
+              uRoll: 0,
+              uGlass: [50, 1, 1],
+              uRush: 0,
+              uWarm: 0,
+              uLamp: 0,
+              uLampAt: [0.2, 0.5],
+              uWindow: [0.1, 0.4],
+              uGrid: 0,
+              uHaze: 0.35,
+              uPast: 1,
+              uMarks: 1,
+            },
+            lab: {
+              ev: 0.75,
+              tone: 'agx',
+              contrast: 1.18,
+              saturation: 1.3,
+              bloom: 0.09,
+              halation: 0.16,
+              vignette: 0.35,
+            },
+          });
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            if (s.id === 'ask' || s.id === 'years') ask.paint(T);
+            if (s.id !== 'ask') end.paint(T);
+            glass.shoot(t, (u) => {
+              const at = T - t + u,
+                wake = ease.glide(inv(cues.lamp - 0.35, cues.lamp + 0.5, at));
+              return {
+                ...aim(camera[s.id](u, at), handheld(at, s.id === 'years' ? 0.2 : 0.5, 4)),
+                uRush: Math.abs(travel(at + 0.004) - travel(at - 0.004)) / 0.008 / fps / 2 / 24,
+                uWarm: wake * 0.85,
+                uLamp: wake,
+                uPast: past(at),
+                uMarks: { ask: 1, years: 1, dots: 0.6, sorry: 0.09 }[s.id] ?? 0.2,
+                uGrid: s.id === 'dots' ? 330 : 0,
+              };
+            });
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

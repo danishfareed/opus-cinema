@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kinetic type</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        font-family: Archivo, sans-serif;
+        font-weight: 800;
+        color: #111;
+        background: #ffd400;
+      }
+      section {
+        background: #ffd400;
+      }
+      [data-shot='word'] {
+        background: #111;
+        color: #ffd400;
+      }
+      .big {
+        position: absolute;
+        left: var(--safe-left);
+        right: 72px;
+        top: 300px;
+        font-size: 168px;
+        line-height: 0.92;
+        letter-spacing: -0.045em;
+      }
+      .huge {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 660px;
+        text-align: center;
+        line-height: 0.8;
+        letter-spacing: -0.06em;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <section data-shot="claim"><div class="big" id="a">Say one thing.</div></section>
+      <section data-shot="turn"><div class="big" id="b">Then take everything else away.</div></section>
+      <section data-shot="word"><div class="huge" id="c">Gone.</div></section>
+      <section data-shot="end"><div class="big" id="d">Now they remember it.</div></section>
+    </main>
+    <script type="module">
+      import { film, shake, tween, ease } from 'opus';
+      import { split, reveal, fit } from 'opus/type.js';
+      import { size, fps, shots, cues } from './timeline.js';
+
+      const parts = {};
+      film({
+        size,
+        fps,
+        cues,
+        look: 'print',
+        audio: 'audio/mix.wav',
+        samples: 4,
+        ready(f) {
+          for (const id of ['a', 'b', 'd']) parts[id] = split('#' + id, 'words');
+          fit(document.querySelector('#c'), f.width - 60);
+          parts.c = split('#c', 'chars');
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t }) {
+            if (s.id === 'claim') reveal(parts.a, t, { at: 0, move: 'rise', each: 0.07 });
+            if (s.id === 'turn') reveal(parts.b, t, { at: 0, move: 'rise', each: 0.055 });
+            if (s.id === 'word') {
+              reveal(parts.c, t, { at: 0, move: 'slam', each: 0.03 });
+              const k = shake(t, 0.12, 14);
+              document.querySelector('#c').style.transform = `translate(${k.x}px, ${k.y}px)`;
+            }
+            if (s.id === 'end') reveal(parts.d, t, { at: 0.05, move: 'rise', each: 0.06 });
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

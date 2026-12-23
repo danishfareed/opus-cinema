@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>An object, lit</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        font-family: 'Hanken Grotesk', sans-serif;
+        color: #f2ede4;
+      }
+      .name {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 330px;
+        text-align: center;
+        font-size: 132px;
+        font-weight: 300;
+        letter-spacing: -0.04em;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <section data-shot="edge"></section>
+      <section data-shot="whole"><div class="name" id="name">Object</div></section>
+    </main>
+    <script type="module">
+      import { film, ease, tween, lerp, handheld } from 'opus';
+      import { cinema, orbit } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { mat } from 'opus/materials.js';
+      import { mesh, lathe, cyc } from 'opus/props.js';
+      import { split, reveal } from 'opus/type.js';
+      import { size, fps, shots, cues } from './timeline.js';
+
+      let set, name;
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'film', halation: 0, vignette: 0 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 24 });
+          set = cam.set({
+            // a key from the left, a thin rim behind on the right, darkness between them
+            env: studio(
+              [
+                { az: -70, el: 30, w: 34, h: 80, stops: 0, soft: 0.5, kelvin: 5200 },
+                { az: 140, el: 18, w: 9, h: 100, stops: 0.9, soft: 0.3, kelvin: 6800 },
+                { az: 0, el: 85, w: 70, h: 40, stops: -2.4, soft: 0.9 },
+              ],
+              { ambient: { color: '#8895b0', stops: -7 } },
+            ),
+            background: '#0b0a0a',
+            reach: 2.4,
+            lab: { ev: 0.1, bloom: 0.05, halation: 0.14, vignette: 0.3 },
+          });
+          set.add(cyc({ color: '#241d1a' }));
+          // swap this profile for your own object: [radius, height] from bottom to top
+          set.add(
+            mesh(
+              lathe(
+                [
+                  [0, 0],
+                  [0.34, 0],
+                  [0.42, 0.1],
+                  [0.42, 0.62],
+                  [0.2, 0.86],
+                  [0.16, 1.1],
+                  [0.2, 1.16],
+                  [0, 1.16],
+                ],
+                { fillet: 0.03 },
+              ),
+              mat.ceramic('#a63d24', { rough: 0.22 }),
+            ),
+          );
+          name = split('#name', 'chars');
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, dur }) {
+            set.shoot(t, (u, c) => {
+              const k = u / dur;
+              if (s.id === 'edge')
+                Object.assign(c, {
+                  pos: [lerp(0.55, 0.2, ease.creep(k)), 1.05, 1.7],
+                  look: [0.05, 0.92, 0],
+                  lens: 90,
+                  stop: 1.8,
+                  focus: [0.05, 0.9, 0.3],
+                });
+              else
+                Object.assign(c, {
+                  pos: orbit(
+                    [0, 0.7, 0],
+                    tween(u, 0, dur, 5.2, 4.7, ease.dolly),
+                    tween(u, 0, dur, -22, -8, ease.dolly),
+                    9,
+                  ),
+                  look: [0, 0.98, 0],
+                  lens: 60,
+                  stop: 2.8,
+                  focus: [0, 0.6, 0.4],
+                  shake: handheld(u, 0.25),
+                });
+            });
+            if (s.id === 'whole') reveal(name, t, { at: cues.name - cues.whole, move: 'focus', each: 0.05 });
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

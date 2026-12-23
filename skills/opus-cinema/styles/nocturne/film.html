@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nocturne</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        color: #f1e6cf;
+        font-family: 'Cormorant Garamond', serif;
+      }
+      .line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 272px;
+        text-align: center;
+        font-size: 84px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        line-height: 1.05;
+      }
+      #l3 {
+        top: 996px;
+        left: -10px;
+      }
+      .name {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 250px;
+        text-align: center;
+        font-size: 112px;
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        text-indent: 0.1em;
+        line-height: 1;
+      }
+      .sub {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 424px;
+        text-align: center;
+        font-size: 44px;
+        letter-spacing: 0.3em;
+        text-indent: 0.3em;
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <section data-shot="edge"><div class="line" id="l1">Some things</div></section>
+      <section data-shot="cap"><div class="line" id="l2">are only finished</div></section>
+      <section data-shot="amber"><div class="line" id="l3">by the dark.</div></section>
+      <section data-shot="hero">
+        <div class="name" id="n">NOCTURNE</div>
+        <div class="sub" id="s">EAU DE PARFUM</div>
+      </section>
+    </main>
+    <script type="module">
+      import { film, ease, tween, track, inv, lerp, handheld } from 'opus';
+      import { cinema, orbit } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { split, reveal } from 'opus/type.js';
+      import { size, fps, shots, cues } from './timeline.js';
+      import { glowPanel } from 'opus/props.js';
+      import { bottle, slate } from './bottle.js';
+
+      let edge,
+        cap,
+        amber,
+        hero,
+        L = {};
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'film', grain: 0.22, halation: 0, vignette: 0, denoise: 0.8 },
+        audio: 'audio/mix.wav',
+        weight: 'heavy',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 32 });
+          const lab = {
+            ev: 0.25,
+            bloom: 0.07,
+            halation: 0.22,
+            vignette: 0.45,
+            tone: 'agx',
+            contrast: 1.12,
+            saturation: 1.08,
+          };
+          edge = cam.set({
+            env: studio(
+              [
+                { az: 118, el: 20, w: 9, h: 100, kelvin: 4300, stops: 1.2, soft: 0.5 },
+                { az: -140, el: 10, w: 7, h: 90, kelvin: 6200, stops: 0.2, soft: 0.5 },
+              ],
+              { ambient: { color: '#7788aa', stops: -9 } },
+            ),
+            background: '#040405',
+            reach: 2,
+            lab,
+          });
+          cap = cam.set({
+            env: studio(
+              [
+                { az: -70, el: 30, w: 16, h: 70, kelvin: 3900, stops: 0.4, soft: 0.6 },
+                { az: 95, el: 15, w: 8, h: 90, kelvin: 5600, stops: 0.9, soft: 0.4 },
+                { az: 180, el: 70, w: 70, h: 30, kelvin: 4800, stops: -0.6, soft: 0.8 },
+              ],
+              { ambient: { color: '#6a7488', stops: -8 } },
+            ),
+            background: '#050506',
+            reach: 2,
+            lab,
+          });
+          amber = cam.set({
+            env: studio(
+              [
+                { az: 172, el: 6, w: 60, h: 46, kelvin: 3300, stops: 0.9, soft: 0.8 },
+                { az: -100, el: 25, w: 8, h: 80, kelvin: 5200, stops: 0, soft: 0.4 },
+              ],
+              { ambient: { color: '#59627a', stops: -8 } },
+            ),
+            background: '#050505',
+            reach: 2,
+            lab,
+          });
+          hero = cam.set({
+            env: studio(
+              [
+                { az: 178, el: 14, w: 46, h: 46, round: true, kelvin: 3300, stops: 0.8, soft: 0.85 },
+                { az: -112, el: 24, w: 9, h: 80, kelvin: 5400, stops: 0.5, soft: 0.4 },
+                { az: 100, el: 30, w: 14, h: 60, kelvin: 4300, stops: 0.1, soft: 0.6 },
+                { az: -20, el: 60, w: 40, h: 30, kelvin: 4500, stops: -1.8, soft: 1 },
+                { az: 2, el: 4, w: 34, h: 26, kelvin: 4200, stops: -1.4, soft: 1 },
+              ],
+              { ambient: { color: '#4a5266', stops: -7 } },
+            ),
+            background: '#060505',
+            reach: 2.4,
+            lab,
+          });
+          for (const s of [edge, cap, amber, hero]) s.add(bottle(), slate());
+          amber.add(
+            glowPanel({ w: 2.6, color: '#ff8a2e', core: '#ffd9a0', power: 5, falloff: 1.7, pos: [0.15, 0.6, -1.5] }),
+          );
+          hero.add(
+            glowPanel({ w: 3.3, color: '#ff7a26', core: '#ffc88a', power: 2.6, falloff: 1.6, pos: [0, 0.78, -2.2] }),
+          );
+          for (const id of ['l1', 'l2', 'l3', 's']) L[id] = split('#' + id, 'words');
+          L.n = split('#n', 'chars');
+        },
+        shots: [
+          {
+            ...shots[0],
+            async draw({ t }) {
+              await edge.trace(
+                t,
+                (u, c) =>
+                  Object.assign(c, {
+                    pos: [
+                      track(u, [
+                        [0, 1.3],
+                        [2.6, 1.08, ease.creep],
+                      ]),
+                      1.12,
+                      2.1,
+                    ],
+                    look: [0.27, 1.0, 0],
+                    lens: 80,
+                    stop: 2,
+                    focus: [0.36, 0.9, 0.17],
+                  }),
+                { spp: 48, res: 0.55, bounces: 6, still: true },
+              );
+              reveal(L.l1, t, { at: 0.35, move: 'focus', each: 0.14 });
+            },
+          },
+          {
+            ...shots[1],
+            async draw({ t }) {
+              await cap.trace(
+                t,
+                (u, c) =>
+                  Object.assign(c, {
+                    pos: orbit([0, 1.1, 0], 1.95, tween(u, 0, 2.4, -34, -20, ease.creep), 14),
+                    look: [0, 1.13, 0],
+                    lens: 80,
+                    stop: 1.8,
+                    focus: track(u, [
+                      [0, 1.8],
+                      [1.1, 1.8],
+                      [2, 1.72, ease.glide],
+                    ]),
+                  }),
+                { spp: 48, res: 0.55, bounces: 6, still: true },
+              );
+              reveal(L.l2, t, { at: 0.15, move: 'focus', each: 0.12 });
+            },
+          },
+          {
+            ...shots[2],
+            async draw({ t }) {
+              await amber.trace(
+                t,
+                (u, c) =>
+                  Object.assign(c, {
+                    pos: [lerp(-0.5, -0.28, ease.creep(u / 2.8)), 0.36, lerp(2.5, 2.2, ease.creep(u / 2.8))],
+                    look: [0, 0.44, 0],
+                    lens: 70,
+                    stop: 2.8,
+                    focus: [0, 0.42, 0.18],
+                  }),
+                {
+                  spp: 56,
+                  res: 0.55,
+                  bounces: 6,
+                  still: true,
+                  lab: { ev: lerp(-1.8, 0.1, ease.arrive(inv(0.1, 1.3, t))) },
+                },
+              );
+              reveal(L.l3, t, { at: 0.5, move: 'focus', each: 0.14 });
+            },
+          },
+          {
+            ...shots[3],
+            async draw({ t }) {
+              await hero.trace(
+                t,
+                (u, c) =>
+                  Object.assign(c, {
+                    pos: [0, lerp(0.62, 0.7, ease.creep(u / 4.2)), lerp(5.4, 5.0, ease.dolly(u / 4.2))],
+                    look: [0, 0.86, 0],
+                    lens: 58,
+                    stop: 4,
+                    focus: [0, 0.6, 0.17],
+                    shift: [0, 0],
+                  }),
+                { spp: 56, res: 0.55, bounces: 6, still: true },
+              );
+              reveal(L.n, t, { at: cues.name - cues.hero, move: 'focus', each: 0.05, from: 'center' });
+              reveal(L.s, t, { at: 1.5, move: 'focus', each: 0.12 });
+            },
+          },
+        ],
+      });
+    </script>
+  </body>
+</html>

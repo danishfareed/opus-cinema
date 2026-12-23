@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Departures</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+  </head>
+  <body>
+    <main
+      id="film"
+      aria-label="A railway departure board runs through far-away places and stops on one word: stay."
+    ></main>
+    <script type="module">
+      import { film, ease, lerp, inv, tween } from 'opus';
+      import { cinema, orbit } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { size, fps, shots, cues } from './timeline.js';
+      import { HERO } from './board.js';
+      import * as rig from './rig.js';
+      import * as hall from './hall.js';
+
+      const COLD = 6000,
+        WARM = 2700;
+      const heroY = rig.cell(HERO, 0)[1],
+        heroX = (col) => rig.cell(HERO, col)[0];
+      let near, day, night, board, room, twin, first, second, door, glow;
+
+      /** Every shot is a camera move on the clock of the whole film, so the machine never restarts at a cut. */
+      const camera = {
+        // One card, a hand's width away. Seen from above, so that it lies in the light when it hangs.
+        flap: (T) => {
+          const x = heroX(1);
+          return {
+            pos: orbit([x, heroY, 0], tween(T, 0, 1.6, 2.7, 2.42, ease.creep), 40, 25),
+            look: [x + 0.01, heroY, 0.06],
+            lens: 90,
+            stop: 1,
+            focus: [x, heroY, 0.05],
+          };
+        },
+        // Walking along the line while the name changes. The rows above and below fall out of focus.
+        places: (T) => {
+          const k = inv(1.6, 4.3, T),
+            x = lerp(-0.72, -0.42, k);
+          return {
+            pos: orbit([x, heroY, 0], lerp(5, 6.2, k), lerp(-46, -33, k), -14),
+            look: [x + 0.1, heroY + 0.12, 0],
+            lens: 35,
+            stop: 0.14,
+            focus: [x, heroY, 0],
+          };
+        },
+        // From the floor, where the suitcase is.
+        hall: (T) => ({
+          pos: [0.6, hall.FLOOR + 2.0, tween(T, 4.3, 6.4, 18.4, 17.4, ease.creep)],
+          look: [0, hall.FLOOR + 7.6, 0],
+          lens: 29,
+          stop: 4,
+          focus: 17,
+        }),
+        stay: (T) => {
+          const k = ease.glide(inv(6.4, 8.4, T)),
+            x = lerp(heroX(0) + 0.35, heroX(1.5), k);
+          return {
+            pos: orbit([x, heroY, 0], lerp(4.4, 7.6, k), lerp(-34, -9, k), lerp(10, -5, k)),
+            look: [x, heroY, 0],
+            lens: 50,
+            stop: 0.4,
+            focus: [x, heroY, 0],
+          };
+        },
+        // The same place, closer, so that the word and the luggage are one picture.
+        last: (T) => ({
+          pos: [0.5, hall.FLOOR + 2.4, tween(T, 9.3, 11, 14.6, 14.1, ease.creep)],
+          look: [-0.05, hall.FLOOR + 4.1, 0],
+          lens: 28,
+          stop: 4,
+          focus: 12,
+        }),
+      };
+
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'film', grain: 0.22, halation: 0.2, vignette: 0.1 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 24 });
+          // Close to the board: the tube above it, and a dim blue floor that shows as a sheen on the black cards.
+          near = cam.set({
+            env: studio(
+              [
+                { az: 0, el: 66, w: 110, h: 16, kelvin: COLD, stops: 0.8, soft: 0.5 },
+                { az: -42, el: -22, w: 60, h: 46, kelvin: 8000, stops: -1.9, soft: 1 },
+              ],
+              { ambient: { color: '#7f93b4', stops: -5.5 } },
+            ),
+            background: '#030404',
+            reach: 3,
+            center: [0, heroY, 0],
+            lab: { ev: 0.85, bloom: 0.05, halation: 0.12, vignette: 0.35, contrast: 1.14 },
+          });
+          // both lamps are aimed: a bare bulb shines six ways, and its shadows cost six times as much
+          glow = near.practical({
+            pos: [3, heroY - 2.4, 4.6],
+            target: [0, heroY, 0],
+            kelvin: WARM,
+            watts: 0,
+            size: 0.5,
+            angle: 90,
+            soft: 0.2,
+          });
+          // The whole hall under the same tube.
+          day = cam.set({
+            env: studio(
+              [
+                { az: 10, el: 48, w: 90, h: 14, kelvin: COLD, stops: 0.4, soft: 0.6 },
+                { az: -80, el: 24, w: 40, h: 60, kelvin: 9000, stops: -2.6, soft: 1 },
+              ],
+              { ambient: { color: '#7f93b4', stops: -6 } },
+            ),
+            background: '#030404',
+            reach: 15,
+            center: [0, -2, 0],
+            shadow: 2048,
+            lab: { ev: 1, bloom: 0.07, halation: 0.16, vignette: 0.3, contrast: 1.12 },
+          });
+          // what escapes from the hood on to the wall
+          day.practical({
+            pos: [0, 8.6, 0.8],
+            target: [0, 8.2, -0.9],
+            tube: [3.2, 0, 0],
+            kelvin: COLD,
+            watts: 90,
+            size: 0.15,
+            angle: 164,
+            soft: 0.3,
+          });
+          // The hall after closing: almost nothing, and a door somewhere on the right that has just been opened.
+          night = cam.set({
+            env: studio([{ az: 10, el: 48, w: 90, h: 14, kelvin: COLD, stops: -1.6, soft: 0.6 }], {
+              ambient: { color: '#6f86b0', stops: -6 },
+            }),
+            background: '#030404',
+            reach: 15,
+            center: [0, -2, 0],
+            shadow: 2048,
+            lab: { ev: 0.8, bloom: 0.07, halation: 0.16, vignette: 0.35, contrast: 1.12 },
+          });
+          door = night.practical({
+            pos: [12, hall.FLOOR + 6, 13],
+            target: [-0.6, hall.FLOOR + 3.2, 1],
+            kelvin: WARM,
+            watts: 0,
+            size: 0.3,
+            angle: 66,
+            soft: 0.3,
+          });
+          board = rig.build();
+          room = hall.build(board);
+          twin = board.twin();
+          room.mirror.add(twin);
+          first = hall.suitcase();
+          second = hall.suitcase({ w: 1.75, h: 1.3, d: 0.6, hide: '#8c2f22', strap: '#2a1410', seed: 9 });
+          first.position.set(-1.35, hall.FLOOR, 5);
+          first.rotation.y = 0.32;
+          second.position.set(1.05, hall.FLOOR, 5.3);
+          second.rotation.y = -0.22;
+          for (const s of [first, second]) {
+            room.group.add(s);
+            room.mirror.add((s.userData.low = s.clone()));
+          }
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            const lit = T < cues.dark,
+              set = s.id === 'hall' && lit ? day : s.id === 'hall' || s.id === 'last' ? night : near,
+              start = T - t;
+            set.add(board.group);
+            if (set !== near) set.add(room.group); // one board and one room, carried from set to set
+            room.power(lit);
+            second.visible = second.userData.low.visible = s.id === 'last';
+            set.shoot(
+              t,
+              (u, c) => {
+                Object.assign(c, camera[s.id](start + u));
+                board.pose(start + u);
+                twin.count = board.cards.count;
+                const lamp = tween(start + u, cues.lamp, cues.lamp + 0.5, 0, 1, ease.arrive);
+                glow.intensity = 85 * lamp;
+                door.intensity = 1500 * lamp;
+              },
+              { lab: s.id === 'stay' ? { ev: 0.3 } : {} },
+            );
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

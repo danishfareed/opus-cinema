@@ -1,0 +1,10 @@
+{
+  "name": "opus-cinema",
+  "version": "1.0.0",
+  "description": "Ask for a video, get a finished film. Shorts, reels, product films, explainers, ads and trailers, directed, lit, animated, scored and rendered by Claude on your own machine.",
+  "author": { "name": "Danish Fareed", "url": "https://github.com/danishfareed" },
+  "homepage": "https://github.com/danishfareed/opus-cinema",
+  "repository": "https://github.com/danishfareed/opus-cinema",
+  "license": "MIT",
+  "keywords": ["video", "shorts", "reels", "motion-graphics", "animation", "cinematography", "three.js", "glsl", "captions", "voice-over"]
+}

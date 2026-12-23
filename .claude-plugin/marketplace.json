@@ -1,0 +1,13 @@
+{
+  "name": "opus-cinema",
+  "description": "Opus Cinema: finished videos from a plain request.",
+  "owner": { "name": "Danish Fareed", "url": "https://github.com/danishfareed" },
+  "plugins": [
+    {
+      "name": "opus-cinema",
+      "source": "./",
+      "description": "Ask for a video, get a finished film: shorts, reels, product films, explainers, ads and trailers.",
+      "category": "creative"
+    }
+  ]
+}

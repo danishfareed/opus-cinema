@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>How long does a billion take?</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        background: #dce9d6;
+        color: #10281f;
+        font-family: 'Bodoni Moda';
+        font-weight: 600;
+      }
+      .top {
+        position: absolute;
+        left: var(--safe-left);
+        top: var(--safe-top);
+      }
+      .hook,
+      .count {
+        font: 400 148px/0.98 'Abril Fatface';
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+      .hook {
+        font-size: 137px;
+      }
+      .count,
+      .to {
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+      .to {
+        top: 160px;
+        left: 5px;
+        font-size: 54px;
+        white-space: nowrap;
+      }
+      .life {
+        position: absolute;
+        left: 614px;
+        top: 1126px;
+        font: 400 138px/0.86 'Abril Fatface';
+        letter-spacing: -0.02em;
+      }
+      .red {
+        color: #cf2f1e;
+      }
+      .source {
+        position: absolute;
+        left: var(--safe-left);
+        top: 1456px;
+        font-size: 34px;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <div class="top">
+        <div class="hook">How long does<br />a billion take?</div>
+        <div class="count" data-role="decor"></div>
+        <div class="to"></div>
+      </div>
+      <div class="life red">One<br />life.</div>
+      <div class="source">World population, billions. Source: United Nations</div>
+    </main>
+    <script type="module">
+      import { film, ease, track, inv, lerp } from 'opus';
+      import { cinema, orbit } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { split, reveal } from 'opus/type.js';
+      import { size, fps, shots, cues, yearAt, REACHED, HEARTBEAT } from './timeline.js';
+      import { PAPER, chart, lineAt } from './chart.js';
+
+      const $ = (q) => document.querySelector(q);
+      const LENS = 40; // 35 mm of film height: a frame is dist * 35 / LENS units tall
+      const distFor = (height) => (height * LENS) / 35;
+      let set, page, hook, life;
+
+      /** The camera follows the end of the line, a little late and a little ahead, so it never feels nailed to it. */
+      function follow(T) {
+        let x = 0;
+        let y = 0;
+        const n = 12;
+        for (let i = 0; i < n; i++) {
+          const p = lineAt(yearAt(T + lerp(-0.22, 0.34, i / (n - 1))));
+          x += p[0] / n;
+          y += p[1] / n;
+        }
+        return [x, y];
+      }
+      function view(T) {
+        const [x, y] = follow(T);
+        const out = ease.dolly(inv(cues.back, cues.back + 1.5, T));
+        const tall = track(T, [
+          [0, 1.3],
+          [cues.go, 1.42, ease.linear],
+          [cues.go + 0.9, 2.1, ease.dolly],
+          [cues.born - 0.2, 2.1],
+          [cues.born + 0.6, 3.1, ease.dolly],
+          [cues.eight, 3.3],
+          [cues.eight + 0.3, 3.0, ease.arrive],
+        ]);
+        const az = track(T, [
+          [0, -4],
+          [cues.go, -10, ease.linear],
+          [cues.go + 1.1, -58, ease.dolly],
+          [cues.born - 0.9, -58],
+          [cues.born + 0.1, -14, ease.dolly],
+          [cues.born + 0.9, 16, ease.dolly],
+          [cues.eight, 10],
+        ]);
+        const el = track(T, [
+          [0, 0],
+          [cues.born - 0.3, 0],
+          [cues.born + 0.8, -30, ease.dolly],
+          [cues.eight, -22, ease.linear],
+        ]);
+        // inside the chart: the end of the line sits left of centre and high, the numerals fill the rest
+        const dx = track(T, [
+          [0, 0.32],
+          [cues.go, 0.27],
+          [cues.go + 0.9, 0.46, ease.dolly],
+          [cues.born, 0.27, ease.dolly],
+          [cues.eight, 0.27],
+        ]);
+        const dy = track(T, [
+          [0, -0.24],
+          [cues.go, -0.24],
+          [cues.go + 0.9, -0.05, ease.dolly],
+          [cues.born, -0.35, ease.dolly],
+          [cues.eight, -0.35],
+        ]);
+        const near = [x + dx, y + dy, 0];
+        const whole = [3.4, 3.13, 0];
+        const look = near.map((v, i) => lerp(v, whole[i], out));
+        // distances multiply, so a zoom that feels steady is steady in the logarithm
+        const height = Math.exp(lerp(Math.log(tall), Math.log(13.75), out));
+        return { look, dist: distFor(height), height, az: lerp(az, 0, out), el: lerp(el, 0, out), roll: 0 };
+      }
+
+      film({
+        size,
+        fps,
+        cues,
+        audio: 'audio/mix.wav',
+        look: { base: 'print', grain: 0.2 },
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, shutter: 150 });
+          // printed ink needs no light and no lens: the lab passes the colours through untouched
+          const lab = {
+            ev: 0,
+            tone: 'none',
+            contrast: 1,
+            saturation: 1,
+            bloom: 0,
+            halation: 0,
+            vignette: 0.05,
+            fringe: 0,
+          };
+          set = cam.set({ env: studio([{ az: 0, el: 60, w: 60, h: 60 }]), background: PAPER, reach: 4, lab });
+          page = chart(set);
+          hook = split($('.hook'), 'lines');
+          life = split($('.life'), 'lines');
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            // thin lines that move fast need many samples; the near-still beginning and end do not
+            const samples = T < cues.go || T > cues.back + 1.6 ? 16 : 48;
+            const pose = (u, c) => {
+              const now = T - t + u;
+              const v = view(now);
+              const since = now - cues.born;
+              const pulse = since < 0 ? 0 : beat(since);
+              const detail = 1 - ease.soft(inv(5, 9, v.height));
+              page.pose({ year: yearAt(now), pen: 0.0072 * v.height, lived: lived(now), pulse, detail });
+              Object.assign(c, {
+                pos: orbit(v.look, v.dist, v.az, v.el),
+                look: v.look,
+                lens: LENS,
+                stop: 64,
+                focus: v.look,
+                shake: null,
+              });
+            };
+            set.shoot(t, pose, { samples });
+          },
+        })),
+        frame({ T }) {
+          words(T);
+        },
+      });
+
+      /** How much of the red line is drawn. */
+      const lived = (T) => ease.glide(inv(cues.lifeline, cues.life, T));
+      /** The red dot beats: lub and dub. */
+      function beat(since) {
+        const k = since % HEARTBEAT;
+        return Math.exp(-k * 14) + 0.6 * Math.exp(-Math.max(0, k - 0.24) * 14) * (k > 0.24);
+      }
+
+      function words(T) {
+        $('.hook').style.display = T < cues.go ? '' : 'none';
+        reveal(hook, T, { at: -1, move: 'rise', out: cues.go - 0.2, outDur: 0.2 });
+
+        // The first gap is counted, because the waiting is the point. After that each gap is simply named: 33, 14, 13 …
+        const year = yearAt(T) + 1e-6; // a hair late, so that 1927 already counts as reached
+        const gap = Math.min(
+          REACHED.length - 2,
+          REACHED.findLastIndex((y) => y <= year),
+        );
+        const living = T >= cues.lifeline;
+        let years = Math.max(1, year - REACHED[0]);
+        let to = 'to the second billion people';
+        if (gap > 0) {
+          years = REACHED[gap + 1] - REACHED[gap];
+          to = 'to the next billion';
+        }
+        if (living) {
+          years = 95 * lived(T) + 1e-6;
+          to = 'from two billion to eight';
+        }
+        const whole = Math.floor(years);
+        $('.count').textContent = `${whole} ${whole === 1 ? 'year' : 'years'}`;
+        $('.count').classList.toggle('red', living);
+        $('.to').textContent = to;
+        // no words over the pull-back: the year labels fly through the place where they stand
+        const shown = living || (T >= cues.go && T < cues.back);
+        $('.count').style.opacity = $('.to').style.opacity = shown ? 1 : 0;
+
+        reveal(life, T, { at: cues.life - 0.05, move: 'rise', each: 0.08 });
+        $('.source').style.opacity = ease.soft(inv(cues.back + 1.0, cues.back + 1.5, T));
+      }
+    </script>
+  </body>
+</html>

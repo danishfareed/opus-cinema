@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Iron Tide</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        background: #050506;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film" aria-label="Iron Tide, by Low Field"></main>
+    <script type="module">
+      import { film, track, lerp } from 'opus';
+      import * as THREE from 'three';
+      import { cinema } from 'opus/camera.js';
+      import { size, fps, shots, cues, kicks, stabs } from './timeline.js';
+      import { metal } from './metal.js';
+
+      // The metal starts a frame and a half early, so that a spike is at its highest when you hear the kick.
+      const LEAD = 0.05;
+
+      // The four most recent kicks at film time T: how old they are and how hard they were.
+      function beat(T) {
+        const past = kicks
+          .filter(([at]) => at - LEAD <= T)
+          .slice(-4)
+          .reverse();
+        while (past.length < 4) past.push([-99, 0]);
+        return { uAge: past.map(([at]) => T - at + LEAD), uForce: past.map(([, force]) => force) };
+      }
+      // Every kick also pushes the pattern round a little.
+      const flow = (T) =>
+        0.12 * T +
+        kicks.reduce((sum, [at, force]) => sum + (T < at ? 0 : 0.07 * force * (1 - Math.exp(-(T - at) * 7))), 0);
+
+      // The name, painted once. It is a light like the others, and the film only ever shows it in the pool.
+      function paintWord() {
+        const c = document.createElement('canvas');
+        c.width = c.height = 1024;
+        const g = c.getContext('2d');
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, 1024, 1024);
+        g.fillStyle = '#fff';
+        g.textAlign = 'center';
+        g.font = '400 470px "Unica One"';
+        g.fillText('IRON', 512, 430);
+        g.fillText('TIDE', 512, 800);
+        g.font = '400 92px "Unica One"';
+        g.letterSpacing = '10px';
+        g.fillText('BY LOW FIELD', 517, 930);
+        const map = new THREE.CanvasTexture(c);
+        map.generateMipmaps = false;
+        map.minFilter = THREE.LinearFilter;
+        return map;
+      }
+
+      // The accent light plays the stabs.
+      const glow = (T) => 1 + stabs.reduce((sum, at) => sum + (T < at ? 0 : 1.1 * Math.exp(-(T - at) * 9)), 0);
+      // Let go, the ball swings between egg and lens a few times.
+      const swing = (t) => (t < 0 ? 0.3 : 0.3 * Math.cos(t * 17) * Math.exp(-t * 4.5));
+
+      let world,
+        start = 0;
+      // A shot of the metal: the beat and the flow come from the film's own time, `more` adds what this shot needs.
+      function play(id, more) {
+        const shot = shots.find((s) => s.id === id),
+          from = start;
+        start += shot.dur;
+        return {
+          ...shot,
+          draw: ({ t }) => world.shoot(t, (u) => ({ ...beat(from + u), uFlow: flow(from + u), ...more(u, from + u) })),
+        };
+      }
+
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'clean', grain: 0.12 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 8 });
+          world = cam.world({
+            frag: metal,
+            lab: { tone: 'aces', contrast: 1.05, ev: 0, bloom: 0.1, halation: 0.04, vignette: 0.1 },
+            uniforms: {
+              uKey: 1,
+              uAccent: [1, 0.16, 0.03],
+              uHot: 0,
+              uSign: 0,
+              uWord: paintWord(), // lights
+              uAge: [9, 9, 9, 9],
+              uForce: [0, 0, 0, 0],
+              uFlow: 0, // music
+              uMound: 0,
+              uRipple: 0.012,
+              uSway: 0.006,
+              uTall: 0,
+              uCell: 0.42,
+              uReach: 0.5,
+              uHold: 0, // pool
+              uBall: [0, 0, 0, 0],
+              uNeck: 0.01,
+              uRings: 9,
+              uTop: 1.2, // ball: radius, height, swing, spikes
+              uFrom: [0, 1, 4],
+              uAt: [0, 0, 0],
+              uRoll: 0,
+              uLensMm: 50,
+              uAperture: 0.03,
+              uFocus: 4,
+            },
+          });
+        },
+        shots: [
+          play('pulse', (u) => ({
+            uFlow: 0.3 + u * 0.05,
+            uTall: 1.95,
+            uCell: 1.05,
+            uReach: 1.3,
+            uTop: 2.9,
+            uAccent: [1, 1, 1],
+            uHot: 0.3, // the accent light, still white and nearly off
+            uFrom: [lerp(-0.25, 0, u / 2), 0.85, 5.6],
+            uAt: [0, 0.62, 0],
+            uLensMm: 62,
+            uAperture: 0.025,
+            uFocus: 5.4,
+          })),
+          play('field', (u) => ({
+            uTall: 0.52,
+            uReach: 0.1,
+            uFrom: [0, 4.7 - u * 0.25, 3.5 - u * 0.2],
+            uAt: [0, 0, 0.1],
+            uLensMm: 40,
+            uFocus: 5.5,
+          })),
+          play('lift', (u) => ({
+            uMound: track(u, [
+              [0, 0.12],
+              [0.6, 0.5],
+              [1.2, 0.05],
+              [1.4, 0],
+            ]),
+            uBall: [
+              0.62,
+              track(u, [
+                [0, -0.55],
+                [1.3, 1.05],
+                [2, 1.12],
+              ]),
+              swing(u - 1.05),
+              0,
+            ],
+            uNeck: track(u, [
+              [0, 0.5],
+              [1.0, 0.45],
+              [1.3, 0.05],
+            ]),
+            uTop: 2.6, // the bridge to the pool gets thinner and tears
+            uFrom: [0, 0.95, 5.7 - u * 0.25],
+            uAt: [0, 0.55, 0],
+            uFocus: 5,
+          })),
+          play('burst', (u, T) => ({
+            uBall: [0.62, 1.12, 0, 0.75],
+            uTop: 2.9,
+            uHold: 0.15,
+            uHot: glow(T),
+            uFrom: [0, 0.95, 4.9 + u * 0.3],
+            uAt: [0, 0.6, 0],
+            uFocus: 5,
+          })),
+          play('close', (u, T) => ({
+            uBall: [0.62, 1.12, 0, 0.75],
+            uTop: 2.9,
+            uHold: 0.15,
+            uHot: glow(T),
+            uFrom: [1.5 - u * 0.5, 0.75 + u * 0.15, 1.9 + u * 0.25],
+            uAt: [0.45, 1.25, 0.1],
+            uLensMm: 85,
+            uFocus: 1.95,
+          })),
+          play('still', (u) => ({
+            uBall: [0.62, 0.45 - u * 9, 0, 0],
+            uNeck: 0.3,
+            uTop: 2.6,
+            uKey: 0,
+            uSign: 9,
+            uRipple: 0.05,
+            uSway: 0.0045 * Math.exp(-u * 0.6), // every light off but the word
+            uFrom: [0, 3.2, 4.2],
+            uAt: [0, 0, 0],
+            uLensMm: 45,
+            uAperture: 0.005,
+            uFocus: 5,
+          })),
+        ],
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>MON</title>
+  </head>
+  <body>
+    <main id="film"></main>
+    <script type="module">
+      import { film, ease, inv, lerp, mix, onTwos } from 'opus';
+      import { cinema } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { size, fps, shots, cues } from './timeline.js';
+      import { makeCup } from './cup.js';
+      import { makeSet, LETTER_M } from './set.js';
+      import { cupAt, signAt, flatAt, pullAt } from './acting.js';
+
+      let stage, cup, props;
+      // The camera is the one thing that is not clay: it stands still, or creeps on every frame while the puppets step.
+      const FACE = [-0.3, 0.62, 0.42];
+      const CAMERA = {
+        mon: (u) => ({ pos: [0.02, 1.5, 6.1 - 0.05 * u], look: [0.02, 1.02, 0], lens: 60, stop: 2, focus: FACE }),
+        eye: (u) => ({
+          pos: [0.12, 0.72, 2.75 - 0.04 * u],
+          look: [-0.16, 0.6, 0.4],
+          lens: 85,
+          stop: 2,
+          focus: [-0.12, 0.55, 0.5],
+        }),
+        slap: () => ({ pos: [0.85, 0.62, 4.2], look: [0.17, 1.02, 0], lens: 38, stop: 2, focus: [0.1, 0.5, 0.35] }),
+        stare: (u) => ({
+          pos: [-0.3, 1.0, 3.75 - 0.05 * u],
+          look: [-0.3, 0.66, 0.3],
+          lens: 85,
+          stop: 2,
+          focus: [-0.3, 0.7, 0.5],
+        }),
+        no: () => ({ pos: [0.5, 0.95, 2.75], look: [0.02, 1.5, -0.5], lens: 33, stop: 2, focus: [0.3, 1.7, -0.45] }),
+        sleep: (u) => ({ pos: [0.02, 1.5, 6.0 + 0.05 * u], look: [0.02, 1.02, 0], lens: 60, stop: 2, focus: FACE }),
+      };
+      film({
+        size,
+        fps,
+        cues,
+        audio: 'audio/mix.wav',
+        look: { base: 'clean', contrast: 1.06, grain: 0.14, sat: 1.04 },
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 24 });
+          // One big soft window, high on the left. It never changes: the clay is alive, the morning is not.
+          stage = cam.set({
+            reach: 3.2,
+            center: [0, 0.9, 0],
+            background: '#2f7fa0',
+            lab: { ev: 1.12, tone: 'neutral', contrast: 0.96, saturation: 1, vignette: 0.2 },
+            env: studio(
+              [
+                { az: -42, el: 44, w: 84, h: 74, kelvin: 5200, stops: 0.3, soft: 0.6 },
+                { az: 75, el: 18, w: 100, h: 90, kelvin: 7000, stops: -1.5, soft: 1 },
+                { az: 20, el: 75, w: 60, h: 40, kelvin: 5600, stops: -1.6, soft: 1 },
+              ],
+              { ambient: { top: '#cfe6ff', bottom: '#ffd9b8', stops: -3.2 } },
+            ),
+          });
+          cup = makeCup();
+          cup.group.position.set(-0.3, 0, 0);
+          stage.add(cup.group);
+          props = makeSet(stage);
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            const D = onTwos(T, fps),
+              n = Math.round((D * fps) / 2); // the drawing on show, and its number
+            const pose = cupAt(D);
+            cup.pose(pose, n);
+            props.pose({ T: D, n, angle: signAt(D), flat: flatAt(D), pull: pullAt(D) });
+            // once it is off the sign, the letter belongs to the hand
+            const hand = pose.arm.at(-1),
+              held = ease.glide(inv(8.0, 8.33, D)),
+              W = props.loose;
+            W.visible = D >= cues.pluck;
+            W.position.set(...mix([hand[0] - 0.36, hand[1] - 0.02, hand[2] + 0.1], [0.34, 0.24, 0.42], held));
+            W.rotation.set(-0.12 * held, 0, Math.PI + lerp(0.3, 0.2, held));
+            if (W.visible) W.set(LETTER_M, n);
+            stage.shoot(t, (u, c) => Object.assign(c, CAMERA[s.id](u)));
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

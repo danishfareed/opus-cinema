@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>alibi</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+  </head>
+  <body>
+    <main id="film"></main>
+    <script type="module">
+      import { film, ease, track, inv, lerp, handheld } from 'opus';
+      import { cinema } from 'opus/camera.js';
+      import { THREE } from 'opus/props.js';
+      import { size, fps, shots, cues, keys } from './timeline.js';
+      import { glyphs, paint, scatter, W, H, COLS, ROWS } from './terminal.js';
+      import { frag } from './tube.js';
+
+      // Where a character sits on the glass: the picture is 0.91 × 1.214 on a faceplate of radius 2.3
+      const cell = (row, col) => {
+        const x = ((col + 0.5) / COLS - 0.5) * 0.91,
+          y = (0.5 - (row + 0.5) / ROWS) * 1.214;
+        return [x, y, -(x * x + y * y) / 4.6 - 0.02];
+      };
+      let tube, text, glow, font, work;
+
+      /** The cursor glides between the keys instead of jumping, so the camera can ride on it. */
+      const cursor = (T) => {
+        let c = 1.2;
+        keys.forEach((t, i) => {
+          c = lerp(c, 3 + i, ease.glide(inv(t - 0.12, t + 0.12, T)));
+        });
+        return c;
+      };
+
+      // Millimetres are real: a 24 mm lens held 19 cm from the glass, wide open, has a few millimetres of focus.
+      const camera = {
+        type: (u, T) => {
+          const c = cursor(T),
+            [x, y, z] = cell(1, c - 1.25);
+          return {
+            pos: [x + 0.07, y - 0.115, z + 0.185],
+            at: [x + 0.004, y - 0.002, z],
+            mm: lerp(50, 25, ease.dolly(inv(0, 1.1, u))), // it opens on two slabs of light, and backs off until they are a command
+            stop: 0.9,
+            sharp: [x + 0.012, y, z],
+            roll: 0.13,
+          };
+        },
+        question: (u) => ({
+          pos: [lerp(0.18, 0.08, u / 1.7), lerp(0.08, 0.2, u / 1.7), lerp(2.0, 1.52, ease.dolly(u / 1.7))],
+          at: [0.01, lerp(0.12, 0.22, u / 1.7), 0],
+          mm: 30,
+          stop: 1.2,
+          sharp: [0, 0.3, 0],
+          roll: -0.05,
+        }),
+        evidence: (u, T) => {
+          // one position, one lens; only the plane of focus walks down the page
+          const row = track(T, [
+              [cues.broke, 5],
+              [cues.fix, 6, ease.glide],
+              [cues.fix + 0.35, 6],
+              [cues.when + 0.12, 8, ease.glide],
+              [cues.who - 0.1, 8],
+              [cues.who + 0.25, 10, ease.glide],
+            ]),
+            f = cell(row, 12),
+            y = lerp(0.0, -0.1, ease.creep(u / 2.5));
+          return { pos: [0.33, y - 0.38, 0.47], at: [0.066, y + 0.07, 0], mm: 22.5, stop: 0.4, sharp: f, roll: 0.15 };
+        },
+        you: (u) => {
+          const [x, y, z] = cell(10, 10);
+          return {
+            pos: [x + 0.012, y - 0.035, z + lerp(0.245, 0.215, ease.arrive(u / 1.3))],
+            at: [x + 0.002, y, z],
+            mm: 34,
+            stop: 1.0,
+            sharp: [x, y, z],
+            roll: 0.03,
+          };
+        },
+        excuse: (u) => {
+          const [x, y, z] = cell(11.6, 10);
+          return {
+            pos: [x - 0.25, y - 0.2, z + 0.8],
+            at: [x - 0.04, y + 0.05, z],
+            mm: 22,
+            stop: 0.5,
+            sharp: cell(12, 13),
+            roll: -0.09,
+          };
+        },
+        name: (u) => ({
+          pos: [lerp(0.34, 0.26, ease.creep(u / 2.1)), lerp(0.02, 0.06, u / 2.1), lerp(2.2, 2.42, ease.dolly(u / 2.1))],
+          at: [0.02, 0.06, 0],
+          mm: 32,
+          stop: 1.6,
+          sharp: [0, 0.1, 0],
+          roll: 0,
+        }),
+      };
+      /** The two wide shots see the whole set, so the light through the blind may move: a car goes by. */
+      const passingCar = {
+        type: () => [0.12, 0.42],
+        question: (u) => [lerp(-0.42, 0.3, u / 1.7), lerp(-0.15, 0.1, u / 1.7)],
+        name: (u) => [lerp(0.16, 0.3, u / 2.1), lerp(0.06, 0.1, u / 2.1)],
+      };
+      const aim = ({ pos, at, sharp, mm, stop, roll }, shake) => {
+        // focus is measured along the axis of the lens
+        const f = new THREE.Vector3(...at).sub(new THREE.Vector3(...pos)).normalize(),
+          to = new THREE.Vector3(...sharp).sub(new THREE.Vector3(...pos));
+        return {
+          uPos: pos,
+          uAt: [at[0] + shake.x, at[1] + shake.y, at[2]],
+          uRoll: roll,
+          uGlass: [mm, stop, to.dot(f)],
+        };
+      };
+      const data = (filter) => {
+        const t = new THREE.DataTexture(new Uint8Array(W * H * 4), W, H, THREE.RGBAFormat);
+        t.minFilter = t.magFilter = filter;
+        return t;
+      };
+
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'film', grain: 0.22, halation: 0.3, vignette: 0.12 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps });
+          font = glyphs('Departure Mono');
+          text = data(THREE.NearestFilter);
+          glow = data(THREE.LinearFilter);
+          work = new Uint8Array(W * H * 4);
+          tube = cam.world({
+            frag,
+            samples: 24,
+            uniforms: {
+              tText: text,
+              tGlow: glow,
+              uPos: [0, 0, 1],
+              uAt: [0, 0, 0],
+              uRoll: 0,
+              uGlass: [50, 2, 1],
+              uCar: 0.5,
+              uSlide: [0, 0],
+              uBeam: 1,
+              uMacro: 0,
+            },
+            lab: {
+              ev: 1.15,
+              tone: 'agx',
+              contrast: 1.16,
+              saturation: 1.25,
+              bloom: 0.13,
+              halation: 0.22,
+              vignette: 0.35,
+            },
+          });
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            paint(text.image.data, font, T);
+            scatter(glow.image.data, text.image.data, work);
+            text.needsUpdate = glow.needsUpdate = true;
+            const wide = s.id === 'question' || s.id === 'name',
+              verdict = s.id === 'you'; // the room goes dark and the beam goes up: only the word is left
+            tube.shoot(t, (u) => ({
+              ...aim(camera[s.id](u, T - t + u), handheld(T - t + u, wide ? 0.004 : 0.0015, 5)),
+              uSlide: passingCar[s.id]?.(u) ?? [0.1, 0.035],
+              uMacro: verdict ? 1 : 0,
+              uCar: verdict ? 0.12 : 0.55,
+              uBeam: verdict ? 3.2 : 1.7,
+            }));
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

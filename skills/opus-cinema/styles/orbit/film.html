@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Eight minutes ago</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        color: #f2f1ec;
+        font-family: 'Geist', sans-serif;
+        font-weight: 400;
+      }
+      .line {
+        position: absolute;
+        left: var(--safe-left);
+        top: 262px;
+        font-size: 76px;
+        line-height: 1.06;
+        letter-spacing: -0.028em;
+      }
+      #clock {
+        position: absolute;
+        left: var(--safe-left);
+        top: 262px;
+        font-variant-numeric: tabular-nums;
+      }
+      #time {
+        font-size: 76px;
+        line-height: 1.06;
+        letter-spacing: -0.03em;
+      }
+      #far {
+        font-size: 42px;
+        line-height: 1.5;
+        letter-spacing: -0.005em;
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <section data-shot="night">
+        <div class="line" id="claim">This sunrise<br />already happened.</div>
+      </section>
+      <section data-shot="day">
+        <div class="line" id="proof">The Sun, 8 minutes<br />20 seconds ago.</div>
+      </section>
+      <div id="clock">
+        <div id="time">0:00</div>
+        <div id="far">0 km</div>
+      </div>
+    </main>
+    <script type="module">
+      import { film, ease, track, inv, lerp } from 'opus';
+      import { cinema } from 'opus/camera.js';
+      import { split, reveal } from 'opus/type.js';
+      import { size, fps, shots, cues } from './timeline.js';
+      import * as W from './worlds.js';
+
+      const deg = Math.PI / 180,
+        $ = (id) => document.getElementById(id);
+
+      // Air bends light by up to a degree at the horizon, so the sun is seen higher than it is. Returns where it is seen.
+      function seen(sun, high = 420) {
+        const R = 6371,
+          dip = Math.acos(R / (R + high));
+        let e = sun;
+        for (let i = 0; i < 40; i++) {
+          const low = Math.max(0, (R + high) * Math.cos(dip - e) - R),
+            bend = 0.0195 * Math.exp(-low / 7.2);
+          e = lerp(e, sun + (e > dip ? 0 : bend), 0.2);
+        }
+        return e;
+      }
+      const sunAt = (degrees, high) => ({ uSun: degrees * deg, uSeen: seen(degrees * deg, high) });
+
+      // One storm, two strikes, each with an echo. Nobody up here can hear it.
+      const strikes = [
+        [0.62, 0.5],
+        [0.74, 1],
+        [1.58, 0.8],
+        [1.66, 0.4],
+      ];
+      const lightning = (t) => strikes.reduce((sum, [at, k]) => sum + (t < at ? 0 : k * Math.exp(-(t - at) * 16)), 0);
+
+      let limb, surface, between, claim, proof;
+
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'clean', grain: 0.14 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 10 });
+          const lab = {
+            tone: 'agx',
+            contrast: 1.12,
+            saturation: 1.15,
+            ev: 1.0,
+            bloom: 0.12,
+            halation: 0.05,
+            vignette: 0.1,
+            fringe: 0.0006,
+          };
+          limb = cam.world({
+            frag: W.limb,
+            lab,
+            uniforms: {
+              uHigh: 420,
+              uAim: 0,
+              uTurn: 0,
+              uRoll: 0,
+              uLensMm: 40,
+              uSun: -10 * deg,
+              uSeen: 0,
+              uSide: 0,
+              uFlare: 190,
+              uGlare: 1,
+              uGain: 9,
+              uStars: 1,
+              uGlow: 1,
+              uTowns: 1,
+              uDrift: 0,
+              uBolt: 0,
+              uStorm: [-0.016, 0.99, -0.146],
+            },
+          });
+          surface = cam.world({
+            frag: W.surface,
+            lab: { ...lab, tone: 'aces', bloom: 0.14 },
+            uniforms: { uAway: 1, uTurn: 0, uSpot: [-0.05, -0.35], uGain: 0.5 },
+          });
+          between = cam.world({ frag: W.between, lab, uniforms: { uClose: 1 } });
+          claim = split('#claim', 'lines');
+          proof = split('#proof', 'lines');
+        },
+        shots: [
+          {
+            ...shots[0],
+            draw({ t }) {
+              limb.shoot(t, (u) => ({
+                uHigh: 760,
+                uAim: 4 * deg,
+                uTurn: u * 0.004,
+                uRoll: (-38 + u * 0.7) * deg,
+                uLensMm: 26,
+                ...sunAt(lerp(-5.5, -2.6, u / 2.4), 760),
+                uDrift: u,
+                uBolt: lightning(u),
+              }));
+            },
+          },
+          { ...shots[1], draw: ({ t }) => surface.shoot(t, (u) => ({ uAway: 0.94 + u * 0.09, uTurn: u * 0.03 })) },
+          { ...shots[2], draw: ({ t }) => between.shoot(t, (u) => ({ uClose: 1 + u * 0.03 })) },
+          {
+            ...shots[3],
+            draw({ t }) {
+              const hit = cues.arrive - 5.3;
+              limb.shoot(t, (u) => ({
+                uAim: 0.9 * deg,
+                uRoll: -52 * deg,
+                uLensMm: 120,
+                uDrift: 4 + u,
+                ...sunAt(
+                  track(u, [
+                    [0, -1.5],
+                    [hit, -0.74, ease.linear],
+                    [1.7, 0.25, ease.linear],
+                  ]),
+                ),
+                uGlow: 0.12,
+                uTowns: 0,
+                uStars: 0.4,
+              }));
+            },
+          },
+          {
+            ...shots[4],
+            draw({ t }) {
+              reveal(proof, t, { at: cues.caption - cues.day, move: 'rise', each: 0.12 });
+              limb.shoot(
+                t,
+                (u) => ({
+                  uAim: 12 * deg,
+                  uRoll: (-17 + u * 0.8) * deg,
+                  uLensMm: 24,
+                  uSide: 0.03,
+                  uGlare: 2.2,
+                  ...sunAt(lerp(17, 21, u / 3.4)),
+                  uDrift: 6 + u,
+                  uGlow: 0,
+                  uTowns: 0,
+                  uStars: 0,
+                }),
+                { lab: { ev: -0.1, contrast: 1.2 } },
+              );
+            },
+          },
+        ],
+        frame({ T }) {
+          const run = inv(cues.leave + 0.35, cues.arrive, T),
+            s = Math.min(500, Math.floor(run * 500 + 1e-6));
+          $('clock').style.display = T >= cues.leave && T < cues.day ? '' : 'none';
+          $('time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+          $('far').textContent = `${(Math.round(run * 1496) * 100000).toLocaleString('en-US')} km from the Sun`;
+        },
+      });
+    </script>
+  </body>
+</html>

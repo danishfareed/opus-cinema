@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sock ×1</title>
+    <style>
+      #film canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film"><canvas width="180" height="320"></canvas></main>
+    <script type="module">
+      import { film, ease, inv, hash } from 'opus';
+      import { size, fps, shots, cues, sock, buttons, BEAT } from './timeline.js';
+      import { draw, write, box, disc, BALL, BALL_BLINK, HEART, SOCK } from './sprites.js';
+      import { W, H, FLOOR, ROPE, MATE, sky, moon, town, laundry, ground, actors, rope, hero } from './world.js';
+
+      const c = document.querySelector('canvas').getContext('2d');
+
+      // Eight or six screen pixels to a game pixel. Both divide 1080 × 1920 without a rest.
+      const CLOSE = [135, 240];
+      const WIDE = [180, 320];
+      const lensOf = { drum: WIDE, run: CLOSE, leap: WIDE, face: CLOSE, pair: CLOSE };
+
+      /** The camera follows in whole pixels, and climbs with the big jump. */
+      const camera = {
+        run: (T) => ({ x: Math.round(sock(T).x - 80), y: -50 }),
+        leap: (T) => ({
+          x: Math.round(Math.min(sock(T).x - 62, 436)),
+          y: Math.round(276 * ease.glide(inv(4.15, 5.55, T))),
+        }),
+      };
+      const jolt = (T, at, k) =>
+        T >= at && T < at + 0.2 ? Math.round(k * (1 - (T - at) / 0.2)) * (Math.floor(T * fps) % 2 ? 1 : -1) : 0;
+
+      function hud(T) {
+        const two = T >= cues.two,
+          pop = two && T < cues.two + 0.14 ? 2 : 0,
+          got = buttons.filter((b) => T >= b.at).length * 10 + (T >= cues.stomp ? 100 : 0) + (two ? 1000 : 0);
+        draw(c, SOCK.stand, 24, 50 - pop);
+        write(c, '×', 36, 39 - pop);
+        write(c, two ? '2' : '1', 44, 36 - pop - (two ? 1 : 0), { color: two ? 'y' : 'w', k: 2 });
+        write(c, String(got).padStart(5, '0'), c.canvas.width - 46, 40);
+      }
+
+      /** The sock's face, close: tube, cuff, two eyes. open 0..1, look in pixels. What it sees is in the pupils. */
+      function face(x, y, { open = 1, look = [0, 0], seen = false, wide = 0 } = {}) {
+        box(c, 'k', x - 47, y - 62, 94, 260);
+        box(c, 'r', x - 45, y - 60, 90, 260);
+        box(c, 'o', x - 45, y - 60, 5, 260);
+        for (let i = 0; i < 9; i++) {
+          box(c, 'k', x - 50, y - 92, 100, 1);
+          box(c, i % 2 ? 'r' : 'w', x - 49 + i * 11, y - 91, 11, 30);
+        }
+        box(c, 'w', x - 49, y - 91, 98, 7);
+        box(c, 'w', x - 49, y - 67, 98, 6);
+        box(c, 'k', x - 50, y - 92, 1, 32);
+        box(c, 'k', x + 49, y - 92, 1, 32);
+        box(c, 'k', x - 50, y - 61, 100, 1);
+        box(c, 'w', x - 45, y + 50, 90, 16);
+        box(c, 'w', x - 45, y + 78, 90, 16);
+        for (const e of [-1, 1]) {
+          const w = 15,
+            h = Math.round((23 + wide * 5) * open),
+            ex = x + e * 21,
+            ey = y;
+          if (h < 3) {
+            box(c, 'k', ex - w, ey + 4, w * 2 + 1, 4);
+            continue;
+          }
+          for (let j = -h; j <= h; j++) {
+            const q = Math.round((w + 1) * Math.min(1, (h - Math.abs(j) + 3) / 7));
+            box(c, 'k', ex - q - 1, ey + j, q * 2 + 3, 1);
+          }
+          for (let j = -h + 1; j < h; j++) {
+            const q = Math.round(w * Math.min(1, (h - Math.abs(j) + 2) / 7));
+            box(c, 'w', ex - q, ey + j, q * 2 + 1, 1);
+          }
+          const px = ex + look[0],
+            py = ey + look[1],
+            ph = Math.min(h - 3, 16);
+          for (let j = -ph; j <= ph; j++) {
+            const q = Math.round(10 * Math.min(1, (ph - Math.abs(j) + 3) / 7));
+            box(c, 'k', px - q, py + j, q * 2 + 1, 1);
+          }
+          if (seen && ph > 12) draw(c, SOCK.happy, px, py + 9, { flip: true, line: null }); // there it is
+          box(c, 'w', px - 7, py - Math.min(12, ph - 2), 4, 5);
+          box(c, 'w', px + 5, py + ph - 6, 2, 2);
+        }
+        box(c, 'p', x - 41, y + 32, 14, 6);
+        box(c, 'p', x + 27, y + 32, 14, 6);
+        if (seen && wide) {
+          box(c, 'k', x - 9, y + 32, 19, 3);
+          box(c, 'k', x - 7, y + 35, 15, 4);
+          box(c, 'k', x - 4, y + 39, 9, 2);
+          box(c, 'p', x - 4, y + 37, 9, 2);
+        } else box(c, 'k', x - 3, y + 34, 7, 3);
+      }
+
+      /** The eyelids, one drawing at a time, two frames each: [from this moment, how far open]. */
+      const { see, blink } = cues;
+      const lids = [
+        [0, 0.1],
+        [see + 0.07, 0.6],
+        [see + 0.14, 1],
+        [blink, 0.5],
+        [blink + 0.07, 0.05],
+        [blink + 0.14, 1],
+      ];
+
+      /** How high the folded pair flies: tossed up, down on `two`, and one small bounce. */
+      const toss = (T) => {
+        const arc = (from, to, height) => (T > from && T < to ? height * (1 - (2 * inv(from, to, T) - 1) ** 2) : 0);
+        return arc(cues.meet + 0.24, cues.two, 34) + arc(cues.two, cues.two + 0.32, 9);
+      };
+
+      const scene = {
+        /** Behind the glass: strangers going round, a face looking out, suds, and the front of the machine with a hole in it. */
+        drum(T) {
+          const shake = Math.round((T > 0.7 ? 2 : 1) * Math.sin(T * 70)),
+            cx = 90 + shake,
+            cy = 166 + (Math.floor(T * 15) % 2),
+            turn = T * 7.5;
+          box(c, 'b', 0, 0, W, H);
+          for (let i = 0; i < 7; i++) {
+            const a = turn * (i % 2 ? 1 : 0.86) + i * 0.9,
+              r = 48 + (i % 3) * 7;
+            disc(c, 'n', cx + Math.cos(a) * r, cy + Math.sin(a) * r, 26);
+            disc(c, 'ygpvwto'[i], cx + Math.cos(a) * r, cy + Math.sin(a) * r, 24);
+            disc(c, 'n', cx + Math.cos(a + 0.4) * (r - 6), cy + Math.sin(a + 0.4) * (r - 6), 9);
+            disc(c, 'ygpvwto'[i], cx + Math.cos(a + 0.45) * (r - 5), cy + Math.sin(a + 0.45) * (r - 5), 8);
+          }
+          c.save();
+          c.translate(cx, cy + 6);
+          c.rotate((Math.PI / 2) * [0, 0, 1, 2, 3, 0, 0][Math.min(6, Math.floor(T / 0.17))]);
+          face(0, -6, { open: T > 0.62 && T < 0.7 ? 0.1 : 1, look: [Math.round(4 * Math.sin(T * 9)), 3] });
+          c.restore();
+          // suds
+          for (let i = 0; i < 16; i++) {
+            const u = (hash(i, 4) + T * (0.5 + hash(i, 5))) % 1,
+              r = 2 + Math.floor(hash(i, 6) * 5);
+            disc(c, 't', cx - 70 + hash(i, 7) * 140, cy + 74 - u * 150, r);
+            disc(c, 'w', cx - 71 + hash(i, 7) * 140, cy + 73 - u * 150, Math.max(1, r - 3));
+          }
+          const R = 76,
+            half = (r, d) => (Math.abs(d) < r ? Math.round(Math.sqrt(r * r - d * d)) : -1);
+          for (let y = 0; y < H; y++)
+            for (const [ink, outer, inner] of [
+              ['w', 999, R + 9],
+              ['k', R + 9, R + 7],
+              ['s', R + 7, R + 2],
+              ['w', R + 3, R + 2],
+              ['k', R + 2, R],
+            ]) {
+              const from = outer > 900 ? 200 : half(outer, y - cy),
+                to = half(inner, y - cy);
+              if (from > to) {
+                box(c, ink, cx - from, y, from - to, 1);
+                box(c, ink, cx + to + 1, y, from - to, 1);
+              }
+            }
+          box(c, 'k', cx + R + 3, cy - 14, 13, 30);
+          box(c, 'o', cx + R + 4, cy - 13, 11, 28); // the latch, which is about to give
+          box(c, 's', 0, 262, W, 3);
+          box(c, 'k', 0, 265, W, 1);
+          box(c, 'k', 0, 72, W, 1);
+          box(c, 's', 0, 68, W, 4);
+          box(c, 'k', 0, 0, W, 60);
+          box(c, 'v', 0, 0, W, 58);
+        },
+        /** The level itself. `run` and `leap` are the same world through two lenses. */
+        run(T, id) {
+          const cam = camera[id](T);
+          cam.x += jolt(T, cues.stomp, 3);
+          cam.y += jolt(T, cues.spring, 4) + jolt(T, cues.burst, 5) + jolt(T, cues.line, 3);
+          sky(c, cam);
+          moon(c, 122 - (cam.x - 288) * 0.1, -64 + cam.y * 0.56, 30);
+          town(c, cam, 0.25, 'v', 3, 190, 150);
+          town(c, cam, 0.5, 'k', 8, 226, 250);
+          laundry(c, cam, T);
+          ground(c, cam);
+          actors(c, cam, T);
+          const sag = cam.y > 100 ? rope(c, cam, T, T < cues.line ? 494 : sock(T).x) : () => 0;
+          if (cam.y > 100) draw(c, SOCK.stand, MATE - cam.x, FLOOR + cam.y - ROPE - 1 + sag(MATE)); // somebody, looking the other way
+          // the water that came out with the sock
+          if (T < 1.75)
+            for (let i = 0; i < 22; i++) {
+              const a = hash(i, 11) * 2.4 - 0.4,
+                v = 60 + hash(i, 12) * 130,
+                q = T - cues.burst;
+              disc(
+                c,
+                i % 3 ? 't' : 'w',
+                -8 - cam.x + Math.cos(a) * v * q,
+                FLOOR + cam.y - 38 - Math.sin(a) * v * q + 210 * q * q,
+                Math.max(1, Math.round(4 - q * 7)),
+              );
+            }
+          // the wake of the big jump
+          const s = sock(T);
+          if (s.jump === 7 && s.air)
+            for (let i = 1; i < 6; i++) {
+              const g = sock(T - i * 0.035);
+              if (g.jump === 7) box(c, i < 3 ? 'w' : 's', g.x - cam.x - 3, FLOOR + cam.y - g.y - 2, 6 - i, 2 + i);
+            }
+          hero(c, cam, T, { sag, face: T > 6.1 ? 'wide' : null });
+          // a hundred points, and eight sparks around the place where the moth was
+          const pop = T - cues.stomp;
+          if (pop > 0 && pop < 0.55) {
+            write(c, '100', 204 - cam.x - 8, FLOOR + cam.y - 34 - pop * 40, { color: 'y' });
+            if (pop < 0.1)
+              for (let i = 0; i < 8; i++) {
+                const a = i * 0.785;
+                box(c, 'w', 204 - cam.x + Math.cos(a) * 17, FLOOR + cam.y - 9 + Math.sin(a) * 12, 3, 3);
+              }
+          }
+          // an exclamation mark
+          if (T > 6.12) {
+            const x = sock(T).x - cam.x;
+            box(c, 'k', x - 3, FLOOR + cam.y - ROPE - 39, 7, 16);
+            box(c, 'y', x - 1, FLOOR + cam.y - ROPE - 37, 3, 8);
+            box(c, 'y', x - 1, FLOOR + cam.y - ROPE - 27, 3, 3);
+          }
+        },
+        /** The cut-scene: it has bars, and no score. */
+        face(T) {
+          box(c, 'n', 0, 0, W, H);
+          const beat = Math.floor(T * 7.5) % 2;
+          for (let i = 0; i < 36; i++) {
+            const a = (i / 36) * 6.2832 + beat * 0.09;
+            for (let r = 74 + (i % 3) * 14; r < 160; r += 1)
+              box(c, 'v', 67 + Math.cos(a) * r, 118 + Math.sin(a) * r, 2, 2);
+          }
+          face(67, 134 + (T < cues.see + 0.2 ? 3 : 0), {
+            open: lids.findLast(([from]) => T >= from)[1],
+            look: [2, 0],
+            seen: T > cues.see + 0.14,
+            wide: T > cues.blink + 0.14 ? 1 : 0,
+          });
+          box(c, 'k', 0, 0, W, 27);
+          box(c, 'k', 0, 200, W, 40);
+          if (T > cues.blink + 0.2)
+            for (const [x, y] of [
+              [39, 106],
+              [83, 109],
+            ]) {
+              box(c, 'w', x - 2, y, 5, 1);
+              box(c, 'w', x, y - 2, 1, 5);
+            }
+        },
+        /** The ending. The sky flashes for four frames, and everybody holds still while it does. */
+        pair(T) {
+          const cam = { x: 495, y: 250 + jolt(T, cues.meet, 4) },
+            frozen = T >= cues.meet && T < cues.meet + 0.14,
+            base = FLOOR + cam.y - ROPE - 1;
+          sky(c, cam);
+          if (frozen) box(c, 'b', 0, 0, W, H);
+          moon(c, 67, 148, 40);
+          town(c, { x: cam.x, y: 0 }, 0.25, 'v', 3, 262, 70);
+          town(c, { x: cam.x, y: 0 }, 0.5, 'k', 8, 250, 40);
+          const sag = rope(c, cam, T, T < cues.meet ? sock(T).x : 562),
+            mid = 562 - cam.x,
+            y = base + sag(562);
+          if (T < cues.meet + 0.24) {
+            draw(
+              c,
+              T > 7.92 ? SOCK.happy : SOCK.stand,
+              MATE - cam.x - (T > cues.meet ? 2 : 0),
+              base + sag(MATE) - (T > 7.92 && T < 8.1 ? 4 : 0),
+              { flip: T > 7.92 },
+            );
+            hero(c, cam, T, { sag, face: 'happy' });
+          } else {
+            // folded together. It weighs as much as two
+            const breath = T > cues.two + 0.5 ? Math.floor(T / BEAT) % 2 : 0;
+            draw(c, T > 9.9 && T < 10.1 ? BALL_BLINK : BALL, mid, y - Math.round(toss(T)) - breath);
+            if (T < cues.meet + 0.42)
+              for (let i = 0; i < 9; i++) {
+                const a = i * 0.7,
+                  r = 10 + (T - cues.meet - 0.24) * 90;
+                disc(
+                  c,
+                  'w',
+                  mid + Math.cos(a) * r,
+                  y - 10 + Math.sin(a) * r * 0.8,
+                  Math.max(1, 6 - Math.round((T - cues.meet - 0.24) * 26)),
+                );
+              }
+          }
+          if (frozen)
+            for (let i = 0; i < 12; i++) {
+              const a = i * 0.5236;
+              for (let r = 22; r < 34; r += 1) box(c, 'w', mid + 2 + Math.cos(a) * r, y - 10 + Math.sin(a) * r, 2, 2);
+            }
+          for (let i = 0; i < 5; i++) {
+            const q = T - cues.two - i * 0.06;
+            if (q > 0 && q < 0.7)
+              draw(c, HEART, mid + Math.round((i - 2) * (9 + q * 16)), y - 18 - q * 46 + Math.abs(i - 2) * 6);
+          }
+          'STAGE'.split('').forEach((ch, i) => {
+            const q = T - cues.clear - i * 0.05;
+            if (q > 0) write(c, ch, 23 + i * 18, 60 - (q < 0.07 ? 3 : 0), { k: 3 });
+          });
+          'CLEAR'.split('').forEach((ch, i) => {
+            const q = T - cues.clear - 0.25 - i * 0.05;
+            if (q > 0) write(c, ch, 23 + i * 18, 84 - (q < 0.07 ? 3 : 0), { k: 3, color: 'y' });
+          });
+        },
+      };
+
+      film({
+        size,
+        fps,
+        cues,
+        look: 'none',
+        audio: 'audio/mix.wav',
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ T }) {
+            [c.canvas.width, c.canvas.height] = lensOf[s.id]; // this also clears it
+            (scene[s.id] ?? scene.run)(T, s.id);
+            if (s.id !== 'face') hud(T);
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

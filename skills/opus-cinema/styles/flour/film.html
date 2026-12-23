@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Six to nine</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        background: #1a120d;
+        font-family: Caprasimo, serif;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film"></main>
+    <script type="module">
+      import { film, ease, tween, track, lerp, clamp, handheld, spring } from 'opus';
+      import { cinema } from 'opus/camera.js';
+      import { mesh } from 'opus/props.js';
+      import { size, fps, shots, cues } from './timeline.js';
+      import { loaves } from './counter.js';
+      import { bake, carry, stencil, counterTop, crumbs, puffs, sunlight, dayDome, people } from './bakery.js';
+      import { crust } from './bread.js';
+
+      const LENS = 85,
+        TALL = 20.8,
+        hero = loaves.find((l) => l.gone === cues.gone), // the last one on the counter
+        UP = 0.036; // UP: the numeral sits a little above the middle, clear of the app
+      // the last forty degrees: gathers speed, lands on the cue, rocks once like a table that has been turned
+      const land = (T) => {
+        const q = T - cues.nine;
+        return q < 0 ? 180 - 40 * (1 - (1 + q / 0.5) ** 1.7) : 180 + 2.2 * Math.sin(q * 15) * Math.exp(-q * 6.5);
+      };
+      let set, env, items, dust, sun, crowd;
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'film', halation: 0, vignette: 0, bloom: 0 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 24 });
+          env = dayDome();
+          set = cam.set({
+            env,
+            background: '#20160f',
+            reach: 11,
+            shadow: 2048,
+            lab: { ev: 0, bloom: 0.04, halation: 0.08, vignette: 0.22, contrast: 1.04, fringe: 0.0003 },
+          });
+          items = bake(set);
+          set.add(counterTop(stencil(cam, set, items)));
+          set.add(mesh(crumbs(), crust({ gloss: 0 })));
+          const puff = loaves.map((l) => ({ t: l.gone, x: l.x, z: l.z, r: 0.75, up: 2.6, out: 0.8, wind: 1.2 }));
+          const lands = loaves.find((l) => l.kind === 'rollB');
+          dust = puffs(set, [...puff, { t: cues.land, x: lands.x, z: lands.z, r: 0.72, up: 1.8, out: 3.2 }]);
+          sun = sunlight(set);
+          crowd = people(set);
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, dur, T }) {
+            const T0 = T - t,
+              close = s.id === 'warm' || s.id === 'last';
+            for (const m of items) m.geometry = close ? m.userData.near : m.userData.far;
+            set.shoot(
+              t,
+              (u, c) => {
+                const now = T0 + u,
+                  k = u / dur;
+                loaves.forEach((l, i) => carry(items[i], l, now));
+                dust(now);
+                crowd(now);
+                env.h = sun(now);
+                const above = (roll, tall) =>
+                  Object.assign(c, {
+                    pos: [0, (tall * LENS) / 36, 0],
+                    look: [0, 0, 0],
+                    roll,
+                    lens: LENS,
+                    stop: 0.2,
+                    focus: [0, 0.4, 0],
+                    shift: [0, -UP],
+                  });
+                if (s.id === 'six') above(0, lerp(TALL * 1.0, TALL * 0.97, ease.creep(k)));
+                if (s.id === 'warm')
+                  Object.assign(c, {
+                    pos: [lerp(1.0, 0.45, k), 6.6, 14.8],
+                    look: [lerp(-0.78, -0.98, k), 0.95, 3.6],
+                    lens: 100,
+                    stop: 0.3,
+                    focus: [-1.6, 1.0, 4.1],
+                  });
+                if (s.id === 'turn') above(140 * ease.creep(k), TALL * lerp(0.97, 1.02, Math.sin(k * Math.PI)));
+                if (s.id === 'last')
+                  Object.assign(c, {
+                    pos: [hero.x + lerp(3.08, 2.88, k), 7.4, hero.z + 12.98],
+                    look: [hero.x + 0.53, 0.65, hero.z + 1.03],
+                    lens: 100,
+                    stop: 0.34,
+                    focus: [hero.x + 0.53, 0.9, hero.z + 1.28],
+                  });
+                if (s.id === 'nine') above(land(now), TALL * lerp(1.0, 0.985, ease.creep(k)));
+              },
+              {
+                samples: s.id === 'warm' ? 72 : close ? 48 : 24,
+                lab: { ev: { six: 0.42, warm: 0.66, turn: 0.35, last: 0.3, nine: 0.3 }[s.id] },
+              },
+            );
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

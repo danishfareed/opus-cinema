@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dunnock P4</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        font-family: 'Familjen Grotesk', sans-serif;
+        color: #202226;
+      }
+      .part {
+        position: absolute;
+        left: var(--safe-left);
+        top: 0;
+        font-size: 46px;
+        line-height: 1;
+        font-weight: 500;
+        letter-spacing: -0.012em;
+      }
+      .part .text {
+        position: absolute;
+        left: 0;
+        bottom: -14px;
+        white-space: nowrap;
+        padding: 6px 0;
+      }
+      .part b {
+        display: inline-block;
+        width: 44px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .part .line {
+        position: absolute;
+        left: 0;
+        top: -1px;
+        width: 1px;
+        height: 2px;
+        background: currentColor;
+        transform-origin: 0 50%;
+      }
+      .part .end {
+        position: absolute;
+        left: -6px;
+        top: -6px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <section data-shot="screw"></section>
+      <section data-shot="apart"></section>
+      <section data-shot="between"></section>
+      <section data-shot="snap"></section>
+      <section data-shot="on"></section>
+    </main>
+    <script type="module">
+      import { film, ease, inv, lerp, mix, track } from 'opus';
+      import { cinema, orbit } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { THREE, cyc } from 'opus/props.js';
+      import { size, fps, shots, cues } from './timeline.js';
+      import {
+        makeScrew,
+        makeShell,
+        makeDial,
+        makeSpeaker,
+        makeBattery,
+        makeTray,
+        CORNERS,
+        OUTLINES,
+      } from './parts.js';
+      import { makeBoard } from './board.js';
+      import { PLACES, heightOf, openness, unscrew, batteryShows } from './moves.js';
+      import { makeLabel, project } from './labels.js';
+
+      let room, radio, part, screws, spare, glow, frame, labels;
+      const SPARE = [0.33, 0.037, 1.9]; // where the fourth screw ended up
+      const LIST = [
+        ['screws', 4, 'Screws'],
+        ['shell', 1, 'Shell'],
+        ['dial', 1, 'Dial'],
+        ['speaker', 1, 'Speaker'],
+        ['board', 1, 'Board'],
+        ['battery', 1, 'Battery'],
+      ];
+
+      const CAMERA = {
+        screw: (u) => ({
+          pos: orbit([-0.34, 0.33, -0.4], 1.06 - 0.05 * u, 24 - 5 * u, 25),
+          look: [-0.38, 0.345 + 0.05 * ease.dolly(inv(0.4, 1.4, u)), -0.4],
+          lens: 78,
+          stop: 1.1,
+          focus: [-0.355, 0.32, -0.455],
+        }),
+        apart: (u) => {
+          const k = ease.dolly(inv(-0.4, 2.3, u)),
+            look = [0, lerp(0.7, 1.33, k), 0];
+          return {
+            pos: orbit(look, lerp(4.4, 6.3, k), lerp(44, 27, k) - 1.5 * u, lerp(30, 17, k)),
+            look,
+            lens: 60,
+            stop: 1.6,
+            focus: [0, look[1], 0.3],
+            shift: [-0.17, 0],
+          };
+        },
+        between: (u) => ({
+          pos: [lerp(-0.62, -0.38, u / 1.5), 1.13, lerp(0.98, 0.9, u / 1.5)],
+          look: [lerp(-0.02, 0.1, u / 1.5), 1.03, 0],
+          lens: 34,
+          stop: 1.0,
+          focus: [-0.05, 1.05, 0.33],
+        }),
+        snap: (u) => {
+          const k = ease.dolly(inv(0, 0.75, u)),
+            look = [0, lerp(1.2, 0.3, k), 0];
+          return {
+            pos: orbit(look, lerp(6, 4.3, k), 32, lerp(17, 26, k)),
+            look,
+            lens: 60,
+            stop: 1.6,
+            focus: [0, look[1], 0.3],
+          };
+        },
+        on: (u) => {
+          const k = ease.dolly(inv(0.75, 1.7, u));
+          return {
+            pos: [lerp(0.1, 0.42, k), lerp(0.62, 0.25, k), lerp(4.5, 3.6, k) - 0.03 * u],
+            look: [lerp(0.02, 0.16, k), lerp(0.5, 0.135, k), 0],
+            lens: 62,
+            stop: 0.4,
+            focus: mix([0, 0.5, 0.15], SPARE, k),
+          };
+        },
+      };
+
+      film({
+        size,
+        fps,
+        cues,
+        audio: 'audio/mix.wav',
+        look: { base: 'clean', grain: 0.1, contrast: 1.03 },
+        async ready(f) {
+          frame = f;
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 32 });
+          room = cam.set({
+            background: '#e9ebe8',
+            reach: 2.4,
+            center: [0, 0.9, 0],
+            shadow: 2048,
+            env: studio(
+              [
+                { az: -50, el: 55, w: 40, h: 34, kelvin: 6200, stops: 1.7, soft: 0.7 },
+                { az: 96, el: 24, w: 22, h: 90, kelvin: 7600, stops: 0.2, soft: 0.5 },
+                { az: 168, el: 44, w: 120, h: 26, kelvin: 6800, stops: -0.5, soft: 1 },
+                { az: 24, el: 14, w: 60, h: 60, kelvin: 6600, stops: -0.7, soft: 1 },
+              ],
+              { ambient: { top: '#eef4ff', bottom: '#f3efe6', stops: -1.9 } },
+            ),
+            lab: { ev: 0.25, tone: 'neutral', contrast: 1.03, saturation: 1.05, vignette: 0.22 },
+          });
+          room.add(cyc({ color: '#dfe5e2', width: 40, depth: 9, height: 20, radius: 5, back: 9 }));
+          part = {
+            tray: makeTray(),
+            battery: makeBattery(),
+            board: makeBoard(),
+            speaker: makeSpeaker(),
+            dial: makeDial(),
+            shell: makeShell(),
+          };
+          screws = CORNERS.map(([x, z]) => {
+            const s = makeScrew();
+            s.position.set(x, 0, z);
+            return s;
+          });
+          radio = new THREE.Group();
+          radio.add(...Object.values(part), ...screws);
+          spare = makeScrew(); // lives outside the radio, because that is the problem
+          room.add(radio, spare);
+          glow = room.practical({ pos: [0.17, 0.77, 0.1], kelvin: 2300, watts: 0, size: 0.04, shadow: false });
+          const page = (id) => document.querySelector(`[data-shot="${id}"]`);
+          labels = {
+            first: makeLabel(page('screw'), 4, 'Screws'),
+            last: makeLabel(page('on'), 1, 'Screw'),
+            list: LIST.map(([name, n, word]) => [name, makeLabel(page('apart'), n, word)]),
+          };
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            const camera = CAMERA[s.id];
+            room.shoot(
+              t,
+              (u, c) => {
+                pose(s.id, T - t + u);
+                Object.assign(c, camera(u));
+              },
+              { samples: s.id === 'on' ? 48 : 32 }, // the wide aperture of the last shot needs more
+            );
+            write(s.id, t, T, camera(t));
+          },
+        })),
+      });
+
+      /** Put every part where it is at film second T. */
+      function pose(shot, T) {
+        for (const name in part) {
+          part[name].position.y = heightOf(name, T);
+          if (name !== 'tray') part[name].rotation.y = 0.05 * openness(name, T) * Math.sin(T * 0.9 + 2 * name.length);
+        }
+        part.battery.visible = batteryShows(T);
+        part.speaker.userData.speak(T < cues.battery ? 0.012 * Math.exp(-((T * 2) % 1) * 6) : 0); // still playing, even in mid-air
+        part.dial.userData.turn(
+          track(T, [
+            [0, 40],
+            [cues.dial, 40],
+            [cues.between, 95],
+            [cues.snap, 110],
+            [cues.on, 110],
+            [cues.on + 0.5, 142, ease.glide],
+          ]),
+        );
+        screws.forEach((screw, i) => {
+          const { turns, lift } = unscrew(T, [0.35, 0.5, 0.2, 0][i]);
+          screw.position.y = T < cues.apart ? PLACES.screws.closed + lift : heightOf('screws', T, i);
+          screw.rotation.set(
+            0,
+            T < cues.apart ? turns * Math.PI * 2 : T * 0.8 + i + 14 * (1 - openness('screws', T, i)),
+            0,
+          );
+          screw.visible = i !== 3 || T < cues.snap; // the fourth one never comes home
+        });
+        const standing = shot === 'on';
+        const beat = T < cues.on || T >= cues.stop + 0.5 ? 0 : Math.exp(-((T * 2) % 1) * 5); // 1 on every beat, then gone
+        radio.rotation.set(
+          standing ? Math.PI / 2 : 0,
+          0,
+          standing ? -0.2 + 0.012 * (T < cues.stop ? beat : 0) * ((T * 2) % 2 < 1 ? 1 : -1) : 0,
+        );
+        radio.position.set(0, standing ? 0.53 : 0, 0);
+        const lit = T < cues.on ? 0 : T < cues.on + 0.09 ? 0.7 : T < cues.on + 0.16 ? 0.15 : 1; // old lamps think about it first
+        part.dial.userData.light(lit);
+        glow.intensity = 0.04 * lit;
+        spare.visible = standing;
+        dance(T, beat);
+      }
+
+      /** The spare screw lies on its side and jumps when the music does. */
+      function dance(T, beat) {
+        const step = Math.max(0, Math.floor((T - cues.on) * 2) + 1),
+          hop = Math.sin(Math.PI * Math.min(1, ((T * 2) % 1) * 2.6)) * (T < cues.on ? 0 : 0.03);
+        const turn = (n) => 0.5 + 0.22 * Math.sin(n * 2.4);
+        spare.position.set(SPARE[0], SPARE[1] + hop, SPARE[2]);
+        spare.rotation.set(0, lerp(turn(step), turn(step - 1), beat), Math.PI / 2 + 0.17, 'YXZ');
+      }
+
+      /** Labels are typeset on the page, on top of the picture, so they stay sharp and level while the camera moves. */
+      function write(shot, t, T, camera) {
+        const page = (point) => project(point, camera, frame);
+        // there from frame 0, because this is the number to remember
+        if (shot === 'screw')
+          labels.first(...page([CORNERS[3][0] - 0.03, screws[3].position.y + 0.01, CORNERS[3][1]]), 1);
+        if (shot === 'on')
+          labels.last(...page([SPARE[0] - 0.032, SPARE[1], SPARE[2]]), inv(cues.spare, cues.spare + 0.45, T));
+        if (shot === 'apart')
+          for (const [name, label] of labels.list) {
+            const from = name === 'screws' ? cues.dial : PLACES[name].leaves + 0.2;
+            label(...leftmost(rimOf(name, T).map(page)), inv(from, from + 0.45, T));
+          }
+      }
+      const leftmost = (points) => points.reduce((a, b) => (b[0] < a[0] ? b : a));
+
+      /** Points round the edge of a part, in the set */
+      function rimOf(name, T) {
+        if (name === 'screws') return screws.map((s) => [s.position.x - 0.036, s.position.y + 0.008, s.position.z]);
+        const [cx, cz, w, l, up, round] = OUTLINES[name],
+          y = part[name].position.y + up,
+          turn = part[name].rotation.y;
+        return [...Array(24)].map((_, i) => {
+          const a = (i / 24) * Math.PI * 2,
+            stretch = round ? 1 : Math.min(1.28, 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))));
+          const x = cx + w * stretch * Math.cos(a),
+            z = cz + l * stretch * Math.sin(a);
+          return [x * Math.cos(turn) + z * Math.sin(turn), y, z * Math.cos(turn) - x * Math.sin(turn)];
+        });
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A small ship</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+  </head>
+  <body>
+    <main id="film"></main>
+    <script type="module">
+      import { film, ease, tween, track, inv, lerp, shake, handheld } from 'opus';
+      import { cinema } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { size, fps, shots, cues } from './timeline.js';
+      import { build } from './stage.js';
+
+      // One camera position per shot. u: seconds since the cut, T: film time.
+      const out = (u) => ease.dolly(inv(0.7, 3.1, u)); // the way back out of the box
+      const CAMERA = {
+        ship: (u) => ({
+          pos: [0.05 * Math.sin(u), 0.95 - 0.06 * u, tween(u, 0, 2.4, 5.6, 3.7, ease.creep)],
+          look: [0, 1.22, 0],
+          lens: 34,
+          focus: [0, 0.4, 0.2],
+        }),
+        sticks: (u) => ({
+          pos: [0.98 - 0.12 * u, -1.62, 1.42],
+          look: [0.02, -1.17, 0],
+          lens: 25,
+          focus: [0, -1.4, 0.5],
+          shake: handheld(u, 0.8, 4),
+        }),
+        storm: (u, T) => ({
+          pos: [-0.25 + 0.2 * u, 0.42, 3.3 - 0.35 * u],
+          look: [0.02, 1.05, 0],
+          lens: 28,
+          focus: [0, 0.4, 0.2],
+          roll: 4 * Math.sin(u * 3.1),
+          shake: shake(T, cues.slam, 1.6),
+        }),
+        trench: (u) => ({
+          pos: [1.55 - 0.3 * u, 0.62, 0.95],
+          look: [-0.3, 0.55, -0.12],
+          lens: 26,
+          focus: [0.3, 0.4, 0.16],
+          roll: -5,
+          shake: handheld(u, 1.2, 9),
+        }),
+        wall: (u) => ({
+          pos: [0, 0.55, 3.35 - 0.15 * u],
+          look: [0, lerp(0.95, 1.15, ease.soft(u / 1.2)), 0],
+          lens: 30,
+          focus: [0, 0.6, 0.3],
+          shake: handheld(u, 0.5, 2),
+        }),
+        calm: (u) => ({
+          pos: [
+            0,
+            lerp(0.8, 1.05, out(u)),
+            track(u, [
+              [0, 3.1],
+              [0.7, 3.2, ease.soft],
+              [3.2, 8.3, ease.dolly],
+            ]),
+          ],
+          look: [0, lerp(0.95, 0.9, out(u)), 0],
+          lens: 34,
+          focus: [0, 0.5, 0.2],
+        }),
+      };
+
+      let set, pose;
+      film({
+        size,
+        fps,
+        cues,
+        audio: 'audio/mix.wav',
+        look: { base: 'film', contrast: 1.08, grain: 0.22, halation: 0.25, vignette: 0.12 },
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 24, shutter: 100 });
+          // almost no light from outside the box, so that the lamp is the only sun there is
+          const window = { az: 24, el: 34, w: 50, h: 50, kelvin: 4600, stops: -3.7, soft: 1 };
+          const env = studio([window], { ambient: { color: '#6f8fc0', stops: -6.5 } });
+          const lab = {
+            ev: 0.9,
+            tone: 'agx',
+            contrast: 1.18,
+            saturation: 1.2,
+            bloom: 0.07,
+            halation: 0.1,
+            vignette: 0.25,
+          };
+          set = cam.set({ env, background: '#07080b', reach: 4, shadow: 1024, lab });
+          pose = build(set);
+        },
+        shots: shots.map((s) => ({
+          ...s,
+          draw({ t, T }) {
+            set.shoot(t, (u, c) => {
+              const now = T - t + u;
+              pose(now, s.id === 'calm' ? ease.soft(inv(0.9, 2.8, u)) : 0);
+              Object.assign(c, { stop: 4, roll: 0, shake: null }, CAMERA[s.id](u, now));
+            });
+          },
+        })),
+      });
+    </script>
+  </body>
+</html>

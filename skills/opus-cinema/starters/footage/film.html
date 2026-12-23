@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Your footage, cut and captioned</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        font-family: 'Hanken Grotesk', sans-serif;
+        color: #fff;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film"><canvas id="c"></canvas></main>
+    <script type="module">
+      import { film, ease, inv } from 'opus';
+      import { clip, edit } from 'opus/footage.js';
+      import { captions } from 'opus/captions.js';
+      import cut from './edit.json' with { type: 'json' };
+      import { size, fps, shots } from './timeline.js';
+
+      const FACE = [0.5, 0.38]; // where the eyes are, 0..1
+      let x, W, H, talk, at, cap;
+      film({
+        size,
+        fps,
+        look: 'documentary',
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          ({ width: W, height: H } = f);
+          const c = document.querySelector('#c');
+          c.width = W;
+          c.height = H;
+          x = c.getContext('2d');
+          talk = await clip('assets/clips/talk');
+          at = edit(cut.keep);
+          if (cut.words.length)
+            cap = captions({
+              words: cut.words,
+              style: 'punch',
+              top: '64%',
+              shade: 0.6,
+              css: 'font-family:"Hanken Grotesk"',
+            });
+        },
+        shots,
+        async frame({ T }) {
+          const { source, piece, into } = at(T);
+          // every second piece is closer: the size change hides the jump
+          await talk.draw(x, W, H, source, {
+            focus: FACE,
+            zoom: (piece % 2 ? 1.16 : 1.0) + 0.03 * ease.creep(inv(0, 6, into)),
+          });
+          cap?.(T);
+        },
+      });
+    </script>
+  </body>
+</html>

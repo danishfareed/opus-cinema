@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Filmed by Mum</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+  </head>
+  <body>
+    <main id="film"></main>
+    <script type="module">
+      import { film, ease, tween, track, inv, lerp, noise, handheld } from 'opus';
+      import { cinema } from 'opus/camera.js';
+      import { studio } from 'opus/light.js';
+      import { THREE } from 'opus/props.js';
+      import { size, fps, shots, years, cues, outAt } from './timeline.js';
+      import { birthday, room, PANE, PARTY } from './room.js';
+      import { holder } from './holder.js';
+      import { frag, recorder } from './tape.js';
+
+      const W = 540,
+        H = 960; // the size of the recorded picture. More would only be thrown away by the tape
+      let camcorder, set, tape, deck, candle, echo, mum;
+      const table = {},
+        mirror = {};
+
+      /** How brightly candle i burns: it flickers, and at the end somebody blows. */
+      const burning = (i, n, T) => {
+        const out = outAt(i, n),
+          puff = T > cues.blow && T < out ? 0.5 + 0.3 * noise(T * 40 + i) : 1;
+        return T > out ? 0 : puff * (0.86 + 0.2 * noise(T * 9 + i * 7) + 0.1 * noise(T * 23 + i * 3));
+      };
+      // Every autofocus of the time worked like this: overshoot, come back, overshoot less.
+      // The number is the error, in doublings of the distance.
+      const hunting = (T, at, size) => (T < at ? size : size * Math.exp(-(T - at) * 5.2) * Math.cos((T - at) * 15));
+
+      const camera = {
+        four: (T) => ({
+          pos: [0.26, 0.34, 0.62],
+          look: [0.0, 0.1, 0],
+          lens: lerp(34, 48, ease.creep(inv(0.9, 2.5, T))),
+          roll: -2,
+          near: 0.68 * 2 ** hunting(T, cues.focus - 0.35, -1.35),
+          cares: 0.68,
+        }),
+        five: () => ({ pos: [-0.3, 0.17, 0.5], look: [0.02, 0.1, 0], lens: 38, roll: 3, near: 0.57, cares: 0.57 }),
+        six: () => ({ pos: [0.05, 0.86, 0.34], look: [0.0, 0.05, 0.0], lens: 40, roll: -8, near: 0.86, cares: 0.86 }),
+        seven: (T) => {
+          const up = ease.dolly(inv(cues.lose - 0.35, cues.hunt + 0.35, T)),
+            zoom = tween(T, cues.hunt + 0.1, cues.found + 0.25, 0, 1, ease.dolly),
+            z = 0.92;
+          const lens = lerp(32, 70, zoom),
+            cakeAt = 1.0,
+            herAt = 2 * (z - PANE);
+          const near = track(T, [
+            [cues.lose, Math.log2(cakeAt)],
+            [cues.hunt, Math.log2(0.55), ease.glide],
+            [cues.hunt + 0.4, Math.log2(9), ease.glide],
+            [cues.found - 0.15, Math.log2(3.1), ease.glide],
+            [cues.found, Math.log2(herAt), ease.arrive],
+          ]);
+          return {
+            pos: [0.03, lerp(0.44, 0.5, up), z],
+            look: [0.03, lerp(0.1, 0.41, up), 0],
+            lens,
+            roll: 1.5,
+            near: 2 ** near,
+            cares: lerp(cakeAt, herAt, up),
+          };
+        },
+      };
+      const id = (T) => shots[[cues.cut1, cues.cut2, cues.cut3].filter((c) => T >= c).length].id;
+
+      /**
+       * How far apart the lens samples of the thing we care about land, in recorded pixels.
+       * That much extra blur turns eight sharp copies into one soft disc.
+       */
+      const gap = (cam, cares, n) => {
+        const f = cam.lens / 1000;
+        const blur = ((f / cam.stop) * (f / (cam.focus - f)) * Math.abs(cares - cam.focus)) / cares; // metres on the sensor
+        return ((blur / 0.02025) * W) / Math.sqrt(n);
+      };
+      /** The tape was stopped and started here: the picture tears, and the tear rolls up and out. [centre, strength, half height] */
+      const tracking = (T) => {
+        const cut = [cues.cut1, cues.cut2, cues.cut3, cues.stop].findLast((c) => T >= c - 0.034);
+        const t = Math.max(0, T - (cut ?? -9));
+        const roll = cut === cues.stop ? 0.6 : -1.9; // the last one leaves downwards, and the title stays readable on the last frame
+        return t > 0.6 ? [0, 0, 0.1] : [0.86 + t * roll, Math.exp(-t * 4.5), 0.17];
+      };
+      /** Typed on the camera's own titler, one key at a time: [words, y, size]. */
+      const TITLE = [
+        ['FILMED BY', 530, 74],
+        ['MUM', 640, 150],
+      ];
+      const title = (T) => {
+        let left = Math.floor((T - cues.title) / 0.075) + 1;
+        return TITLE.map(([line, y, s]) => {
+          const now = line.slice(0, Math.max(0, left));
+          left -= line.length;
+          return [now, 44, y, s];
+        });
+      };
+
+      /** Everything in the room at film time T. */
+      function pose(T, cam, year) {
+        const c = camera[year](T),
+          n = years[year].candles,
+          calm = year === 'seven' ? 0.8 : 1.2;
+        // the iris closes, so that the window is sharp from edge to edge
+        const iris = lerp(1.1, 6, ease.glide(inv(cues.hunt + 0.3, cues.found, T)));
+        Object.assign(cam, {
+          pos: c.pos,
+          look: c.look,
+          lens: c.lens,
+          roll: c.roll,
+          focus: c.near,
+          stop: year === 'seven' ? iris : 1.1,
+          shake: handheld(T * 0.7, (calm * 40) / c.lens, 3),
+        });
+        let sum = 0; // the light that is left, 0..1
+        for (const side of [table[year], mirror[year]])
+          side.flames.forEach((f, i) => {
+            const b = burning(i, n, T);
+            f.visible = b > 0;
+            f.material.color.setRGB(15 * b, 8.8 * b, 3.4 * b);
+            f.scale.set(1, 0.75 + 0.45 * b, 1);
+            f.rotation.z = 0.22 * noise(T * 5 + i) + (T > cues.blow ? 0.9 : 0);
+            if (side === table[year]) sum += b / n;
+          });
+        candle.intensity = 0.36 * sum * Math.sqrt(n / 4);
+        echo.intensity = candle.intensity;
+        mum.position.set(c.pos[0], c.pos[1], 2 * PANE - c.pos[2]); // a reflection always looks straight back
+        const glow = 0.014 + 0.62 * sum;
+        mum.painted.forEach((m) => m.material.color.setRGB(glow, glow * 0.9, glow * 0.82));
+        // up comes a hand; and down again, just before the candles go
+        const raise =
+          ease.overshoot(inv(cues.wave - 0.35, cues.wave, T)) *
+          (1 - ease.glide(inv(cues.blow - 0.25, cues.blow + 0.1, T)));
+        mum.elbow.rotation.z = lerp(-2.4, -0.08, raise) + 0.2 * raise * Math.sin((T - cues.wave) * 15);
+        mum.elbow.visible = raise > 0.02;
+        const alone = ease.glide(inv(cues.blow, cues.dark, T));
+        mum.tally.material.color.setRGB(1.6 + 2 * alone, 0, 0);
+        mum.tally.scale.setScalar(1 + 0.6 * alone);
+      }
+
+      film({
+        size,
+        fps,
+        cues,
+        look: 'none',
+        audio: 'audio/mix.wav',
+        weight: 'heavy',
+        async ready(f) {
+          // half size on purpose: a tape holds 480 lines. Two short exposures per frame instead of one long one
+          camcorder = await cinema({
+            width: f.width,
+            height: f.height,
+            scale: Math.min(W / f.width, window.__OC_RENDER__?.scale ?? 1),
+            fps: 60,
+            shutter: 300,
+            samples: 8,
+          });
+          camcorder.canvas.style.imageRendering = 'pixelated';
+          set = camcorder.set({
+            background: '#020307',
+            reach: 1.6,
+            shadow: 768,
+            lab: {
+              ev: 0.4,
+              tone: 'soft',
+              contrast: 1.15,
+              saturation: 0.95,
+              bloom: 0.1,
+              halation: 0,
+              vignette: 0.2,
+              fringe: 0.002,
+            },
+            env: studio([{ az: 30, el: 62, w: 60, h: 40, kelvin: 2900, stops: -2.2, soft: 0.8 }], {
+              ambient: { color: '#7f8fc0', stops: -5.0 },
+            }),
+          });
+          set.add(room());
+          for (const y of Object.keys(PARTY)) {
+            const o = { ...PARTY[y], candles: years[y].candles };
+            table[y] = birthday(o);
+            mirror[y] = birthday(o);
+            mirror[y].position.z = 2 * PANE;
+            mirror[y].scale.z = -1;
+            mirror[y].traverse((m) => {
+              m.castShadow = false;
+            });
+            set.add(table[y], mirror[y]);
+          }
+          candle = set.practical({ pos: [0, 0.25, 0], kelvin: 2700, watts: 1, size: 0.07 });
+          candle.shadow.mapSize.set(384, 384);
+          echo = set.practical({ pos: [0, 0.25, 2 * PANE], kelvin: 2700, watts: 1, size: 0.07, shadow: false });
+          mum = holder();
+          set.add(mum);
+          deck = recorder(THREE, camcorder.width, camcorder.height, camcorder.width / W);
+          tape = camcorder.world({
+            frag,
+            samples: 1,
+            uniforms: {
+              tEven: deck.even,
+              tOdd: deck.odd,
+              tSmear: deck.smear,
+              uFrame: 0,
+              uTrack: [0, 0, 0.1],
+              uGain: 1,
+            },
+            lab: { tone: 'none', bloom: 0, halation: 0, vignette: 0, fringe: 0 },
+          });
+        },
+        async frame({ T }) {
+          const year = id(T);
+          for (const y in table) table[y].visible = mirror[y].visible = y === year;
+          const texts = [
+            [years[year].time, 44, 712, 46],
+            [years[year].date, 44, 760, 46],
+            ...(T >= cues.title ? title(T) : []),
+          ];
+          let soft = 0;
+          for (const odd of [0, 1]) {
+            // two fields, a sixtieth of a second apart
+            set.shoot(T + odd / 60, (at) => pose(at, set.cam, year));
+            soft = 0.6 * gap(set.cam, camera[year](T).cares, camcorder.samples);
+            deck.record(odd, camcorder.canvas, soft, texts);
+          }
+          const p = new THREE.Vector3(),
+            n = years[year].candles;
+          deck.streaks(
+            table[year].flames.map((f, i) => {
+              f.getWorldPosition(p).project(set.camera);
+              const seen = Math.abs(p.x) < 1 && Math.abs(p.y) < 1;
+              return [p.x * 0.5 + 0.5, seen ? burning(i, n, T) / (1 + soft * 0.15) : 0, 7 + soft * 5];
+            }),
+          );
+          // the room goes dark, and a second later the camera turns its gain up to look for something
+          const gain = 1 + 1.5 * ease.glide(inv(cues.dark + 0.1, cues.dark + 1.1, T));
+          tape.shoot(T, () => ({ uFrame: Math.round(T * fps), uTrack: tracking(T), uGain: gain }));
+        },
+        shots: shots.map((s) => ({ ...s, draw() {} })),
+      });
+    </script>
+  </body>
+</html>

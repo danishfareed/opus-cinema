@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Voice-led explainer</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        font-family: 'Bricolage Grotesque', sans-serif;
+        background: #efe7d8;
+        color: #1b1916;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film"><canvas id="c"></canvas></main>
+    <script type="module">
+      import { film, clamp, inv, ease, lerp, noise, mixColor } from 'opus';
+      import { captions } from 'opus/captions.js';
+      import { size, fps, shots, cues } from './timeline.js';
+
+      let x, W, H, cap;
+      // one picture for the whole film: an eye whose lid is the edit
+      const BLINKS = [0.35, 1.25, 2.05, 2.75, 3.95, 5.0, 5.9, 6.7];
+      const lid = (T) =>
+        Math.max(
+          ...BLINKS.map((b) => (T < b ? ease.leave(inv(b - 0.09, b, T)) : 1 - ease.arrive(inv(b + 0.04, b + 0.24, T)))),
+        );
+
+      function eye(T, shut) {
+        const cx = W / 2,
+          cy = H * 0.4,
+          w = W * 0.4,
+          open = lerp(W * 0.23, 3, shut);
+        const almond = (k) => {
+          x.beginPath();
+          x.moveTo(cx - w, cy);
+          x.quadraticCurveTo(cx, cy - open * 2 * k, cx + w, cy);
+          x.quadraticCurveTo(cx, cy + open * 1.7 * k, cx - w, cy);
+        };
+        x.save();
+        almond(1);
+        x.fillStyle = '#fffaf0';
+        x.fill();
+        x.clip();
+        const gx = cx + noise(T * 0.9, 2) * 36,
+          r = W * 0.165;
+        x.fillStyle = '#2f6f5e';
+        x.beginPath();
+        x.arc(gx, cy, r, 0, 7);
+        x.fill();
+        x.strokeStyle = 'rgba(255,255,255,.22)';
+        x.lineWidth = 5;
+        for (let i = 0; i < 44; i++) {
+          const a = (i / 44) * 6.2832,
+            q = 0.58 + 0.3 * Math.abs(noise(i * 3.1, 4));
+          x.beginPath();
+          x.moveTo(gx + Math.cos(a) * r * 0.5, cy + Math.sin(a) * r * 0.5);
+          x.lineTo(gx + Math.cos(a) * r * (0.5 + q * 0.42), cy + Math.sin(a) * r * (0.5 + q * 0.42));
+          x.stroke();
+        }
+        x.fillStyle = '#14110e';
+        x.beginPath();
+        x.arc(gx, cy, r * 0.46, 0, 7);
+        x.fill();
+        x.fillStyle = '#fff';
+        x.beginPath();
+        x.arc(gx + r * 0.3, cy - r * 0.34, r * 0.13, 0, 7);
+        x.fill();
+        x.restore();
+        almond(1);
+        x.strokeStyle = '#1b1916';
+        x.lineWidth = 15;
+        x.lineJoin = 'round';
+        x.stroke();
+      }
+
+      film({
+        size,
+        fps,
+        cues,
+        look: 'print',
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          ({ width: W, height: H } = f);
+          const c = document.querySelector('#c');
+          c.width = W;
+          c.height = H;
+          x = c.getContext('2d');
+          cap = captions({
+            words: await (await fetch('audio/words.json')).json(),
+            style: 'punch',
+            top: '62%',
+            accent: '#c2410c',
+            css: 'color:#1b1916;text-shadow:none;font-family:"Bricolage Grotesque"',
+          });
+        },
+        shots,
+        frame({ T }) {
+          const shut = lid(T),
+            dark = T >= cues.dark && T < cues.edit ? shut : 0;
+          x.fillStyle = mixColor('#efe7d8', '#1b1916', dark * 0.85);
+          x.fillRect(0, 0, W, H);
+          eye(T, shut);
+          if (T >= cues.edit) {
+            // the strip of film, with the blinks cut out of it
+            const k = ease.arrive(inv(cues.edit, cues.edit + 0.6, T)),
+              y = H * 0.19;
+            for (let i = 0; i < 9; i++) {
+              const gone = i % 3 === 1,
+                out = gone ? ease.leave(inv(cues.edit + 0.7 + i * 0.12, cues.edit + 1.1 + i * 0.12, T)) : 0;
+              const close = [1, 4, 7]
+                .filter((j) => j < i)
+                .reduce((s, j) => s + ease.arrive(inv(cues.edit + 1.0 + j * 0.12, cues.edit + 1.5 + j * 0.12, T)), 0);
+              x.save();
+              x.globalAlpha = clamp(k * 9 - i) * (1 - out);
+              x.translate(110 + (i - close) * 150, y + out * 170);
+              x.rotate(out * 0.5);
+              x.fillStyle = gone ? '#1b1916' : '#2f6f5e';
+              x.fillRect(0, 0, 138, 96);
+              x.restore();
+            }
+          }
+          cap(T);
+        },
+      });
+    </script>
+  </body>
+</html>

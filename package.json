@@ -1,0 +1,16 @@
+{
+  "name": "opus-cinema",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A Claude skill that directs, lights, animates, scores and renders finished videos.",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:danishfareed/opus-cinema",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/unit.test.mjs tests/library.test.mjs",
+    "test:render": "node --test tests/render.test.mjs",
+    "format": "npx prettier@3 --write \"{skills,tests,tools}/**/*.{js,mjs,html}\""
+  },
+  "prettier": { "printWidth": 120, "singleQuote": true }
+}

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Losing its blue</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <style>
+      #film {
+        color: #fff;
+        --accent: #fff;
+        font-family: 'Funnel Display', sans-serif;
+      }
+      .num {
+        position: absolute;
+        right: var(--safe-right);
+        top: 262px;
+        text-align: right;
+        font-weight: 300;
+        font-size: 250px;
+        line-height: 0.82;
+        letter-spacing: -0.045em;
+        font-variant-numeric: tabular-nums;
+      }
+      .cap {
+        position: absolute;
+        right: var(--safe-right);
+        top: 478px;
+        text-align: right;
+        font-weight: 500;
+        font-size: 40px;
+        color: #b9c7e6;
+      }
+      .tally {
+        position: absolute;
+        left: var(--safe-left);
+        right: var(--safe-right);
+        top: 246px;
+        display: flex;
+        justify-content: space-between;
+        font-weight: 500;
+        font-size: 40px;
+      }
+      .tally b {
+        display: block;
+        font-weight: 300;
+        font-size: 168px;
+        line-height: 0.9;
+        letter-spacing: -0.04em;
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film">
+      <section data-shot="scatter">
+        <div class="tally" id="tally">
+          <span style="color: #7fb2ff"><b id="nb">0</b>blue scattered</span
+          ><span style="color: #ff8d7d; text-align: right"><b id="nr">0</b>red scattered</span>
+        </div>
+      </section>
+      <section data-shot="path">
+        <div class="num" id="num">1×</div>
+        <div class="cap" id="cap">the air at noon</div>
+      </section>
+    </main>
+    <script type="module">
+      import { film, ease, tween, track, inv, lerp, clamp, envelope } from 'opus';
+      import { cinema } from 'opus/camera.js';
+      import { captions } from 'opus/captions.js';
+      import { size, fps, shots, cues } from './timeline.js';
+      import * as W from './worlds.js';
+
+      const rad = Math.PI / 180,
+        h11 = (p) => {
+          p = (p * 0.1031) % 1;
+          p *= p + 33.33;
+          p *= p + p;
+          return p % 1;
+        };
+      let sky, strands, scatter, planet, cap;
+      const $ = (id) => document.getElementById(id);
+      film({
+        size,
+        fps,
+        cues,
+        look: { base: 'clean', grain: 0.16 },
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          const cam = await cinema({ width: f.width, height: f.height, fps, samples: 12 }),
+            lab = { bloom: 0.1, vignette: 0.25, tone: 'agx', contrast: 1.16, saturation: 1.3 };
+          sky = cam.world({
+            frag: W.sky,
+            uniforms: { uSun: 0.2, uDrift: 0, uPitch: 0.3, uDeep: 0 },
+            lab: { ...lab, ev: 0.7, halation: 0.12, vignette: 0.35 },
+          });
+          strands = cam.world({
+            frag: W.strands,
+            uniforms: { uOpen: 0, uTravel: 0, uLoss: 0, uGain: 1 },
+            lab: { ...lab, tone: 'aces', bloom: 0.16 },
+          });
+          scatter = cam.world({
+            frag: W.scatter,
+            uniforms: { uClock: 0, uBlue: 0 },
+            lab: { ...lab, tone: 'aces', bloom: 0.14 },
+          });
+          planet = cam.world({
+            frag: W.planet,
+            uniforms: { uTurn: 0, uZoom: 0.5 },
+            lab: { ...lab, tone: 'aces', bloom: 0.12 },
+          });
+          cap = captions({
+            words: await (await fetch('audio/words.json')).json(),
+            style: 'punch',
+            top: '1180px',
+            shade: 0.9,
+            css: 'font-family:"Funnel Display";font-weight:700;font-size:86px',
+            emphasise: { blue: '#b4dbff' },
+          });
+        },
+        shots: [
+          {
+            ...shots[0],
+            draw: ({ t }) =>
+              sky.shoot(t, (u) => {
+                const k = ease.soft(inv(0, 2.75, u));
+                return { uSun: lerp(24, 1.6, k ** 0.8) * rad, uDrift: u * 0.12, uDeep: 1 - ease.soft(inv(0, 0.8, k)) };
+              }),
+          },
+          {
+            ...shots[1],
+            draw: ({ t }) =>
+              strands.shoot(t, (u) => ({
+                uOpen: tween(u, cues.open - 3.1 - 0.35, cues.open - 3.1 + 0.75, 0, 1, ease.glide),
+                uTravel: u * 0.95,
+                uGain: lerp(0.9, 1.5, inv(0.2, 1.4, u)),
+              })),
+          },
+          {
+            ...shots[2],
+            draw({ t }) {
+              scatter.shoot(t, (u) => ({ uClock: u, uBlue: tween(u, 2.1, 2.96, 0, 1, ease.leave) }));
+              let b = 0,
+                r = 0;
+              for (let i = 0; i < 64; i++) {
+                const blue = i % 2 === 0,
+                  hit = h11(i * 2.3 + 9.1) < (blue ? 0.88 : 0.2),
+                  at = i * 0.062 - 1.1 + (1.95 - lerp(1.15, -1, h11(i * 3.1 + 4.4))) / 2.35;
+                if (hit && t > at) blue ? b++ : r++;
+              }
+              $('nb').textContent = b;
+              $('nr').textContent = r;
+              $('tally').style.opacity = envelope(t, 0.25, 2.96, 0.4, 0.3);
+            },
+          },
+          {
+            ...shots[3],
+            draw: ({ t }) =>
+              sky.shoot(t, (u) => ({ uSun: 58 * rad, uDrift: 2.2 + u * 0.16, uPitch: 2.1, uDeep: 1 }), {
+                lab: { ev: 0.75, halation: 0 },
+              }),
+          },
+          {
+            ...shots[4],
+            draw({ t }) {
+              const T0 = 10.84,
+                turn = (u) => tween(u, cues.turn - T0, cues.forty - T0 + 0.35, 0, 1, ease.glide);
+              planet.shoot(t, (u) => ({
+                uTurn: turn(u),
+                uZoom: Math.exp(
+                  tween(u, cues.turn - T0 + 0.1, cues.forty - T0 + 0.4, Math.log(0.52), Math.log(0.062), ease.glide),
+                ),
+              }));
+              const z = Math.cos((turn(t) * Math.PI) / 2) * 758,
+                air = Math.sqrt(z * z + 2 * 758 + 1) - z;
+              $('num').textContent = Math.floor(air + 1e-6) + '×';
+              $('cap').textContent = turn(t) > 0.5 ? 'the air at sunset' : 'the air at noon';
+            },
+          },
+          {
+            ...shots[5],
+            draw: ({ t }) =>
+              strands.shoot(t, (u) => ({
+                uOpen: 1,
+                uTravel: 2.6 + u * 0.95,
+                uLoss: tween(u, 0.1, cues.gone - 14.74 + 0.4, 0, 2.6, ease.soft),
+                uGain: lerp(1.5, 2.1, inv(0.6, 2.4, u)),
+              })),
+          },
+          {
+            ...shots[6],
+            draw: ({ t }) =>
+              sky.shoot(t, (u) => ({ uSun: tween(u, 0, 2.9, 2.6, 1.1, ease.creep) * rad, uDrift: 0.5 + u * 0.05 })),
+          },
+        ],
+        frame({ T }) {
+          cap(T);
+        },
+      });
+    </script>
+  </body>
+</html>
