@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openFilm, launch, defaultTabs, codecOf } from './stage.mjs';
 import { develop } from './render.mjs';
-import { ff, probe, pcm, loudness, Hint } from './home.mjs';
+import { ff, probe, pcm, loudness, Hint, still } from './home.mjs';
 import { fft } from './synth.mjs';
 
 export const uri = (b, t = 'png') => `data:image/${t};base64,${b.toString('base64')}`;
@@ -72,7 +72,7 @@ export async function source(arg, { scale = 1, samples = 0.35, tabs = 1, grade =
                       '-frames:v',
                       '1',
                       '-vf',
-                      `scale=${Math.round((i.video.width * scale) / 2) * 2}:-2`,
+                      still(i.video, `${Math.round((i.video.width * scale) / 2) * 2}:-2`, 'png'),
                       '-c:v',
                       'png',
                       '-f',

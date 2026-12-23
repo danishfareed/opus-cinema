@@ -3,6 +3,7 @@ name: nocturne
 feels: hushed, expensive, warm in the dark
 for: perfume, spirits, jewellery, watches, any object with glass, metal or liquid
 method: path-traced 3D, HDR softbox lighting, synthesised score
+poster: 9.9
 film: Four shots of a perfume bottle that the light has to find.
 ---
 

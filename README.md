@@ -1,6 +1,6 @@
 <div align="center">
 
-<!--HERO-->
+<a href="https://danishfareed.github.io/opus-cinema/"><img src="docs/trailer.webp" width="100%" alt="Trailer: short sentences are typed, and a film appears beside each one"></a>
 
 # Opus Cinema
 

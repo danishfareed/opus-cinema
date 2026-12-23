@@ -3,6 +3,7 @@ name: phosphor
 feels: noir, dry, nerdy, tactile
 for: command-line tools, developer launches, changelogs, security, anything whose hero is a line of text
 method: GLSL macro photography of a picture tube, fed by a tiny character raster
+poster: 8.8
 film: a tool called alibi finds the commit that broke it, and then finds you an excuse
 ---
 # Phosphor

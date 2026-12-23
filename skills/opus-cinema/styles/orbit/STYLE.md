@@ -3,6 +3,7 @@ name: orbit
 feels: vast, exact, quiet, a little dizzying
 for: one astonishing fact, science and space, climate, launches, anything that is really about scale or time
 method: GLSL worlds, a ray-marched atmosphere, small type over black
+poster: 6.7
 film: "This sunrise already happened." The ride of the light, 8 minutes 20 seconds
 ---
 

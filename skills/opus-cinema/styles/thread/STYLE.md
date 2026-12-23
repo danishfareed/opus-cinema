@@ -3,6 +3,7 @@ name: thread
 feels: tender, patient, close to the glass
 for: stories told in messages, apologies and reunions, chat and support products, relationships, anything where the silence matters
 method: GLSL world of one lit screen under glass, the interface painted on canvas from a single line
+poster: 8.9
 film: A fictional messenger where silence takes up space. Three winters, one word.
 ---
 

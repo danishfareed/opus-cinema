@@ -3,6 +3,7 @@ name: skylight
 feels: clear, curious, wide open
 for: explainers, science, nature, climate, "why is it like that" shorts with a voice
 method: GLSL worlds, local voice-over, captions from word times
+poster: 2.6
 film: A sunset isn't red. It's what's left of blue.
 ---
 

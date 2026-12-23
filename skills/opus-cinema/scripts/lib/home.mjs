@@ -132,6 +132,20 @@ export async function probe(file) {
     audio: a && { codec: a.codec_name, rate: +a.sample_rate, channels: a.channels },
   };
 }
+/**
+ * The end of a -vf chain that turns video into pictures with the same colours. Two things go wrong without it: a JPEG
+ * is always read with the BT.601 formula, though HD video is written with BT.709, and a PNG carries the video's
+ * gamma along, which makes a browser show it darker.
+ */
+export const still = (v, size, kind) => {
+  const hdr = /smpte2084|arib-std-b67/.test(v.transfer ?? ''), // keeps its tags, so that the browser can tone it down
+    known = v.space && v.space !== 'unknown',
+    from = known ? 'auto' : Math.max(v.width, v.height) >= 1280 ? 'bt709' : 'bt601', // what players assume
+    rgb = `scale=${size}:in_color_matrix=${from}:flags=lanczos+accurate_rnd+full_chroma_int,format=rgb24`;
+  return kind === 'jpg'
+    ? `${rgb},scale=out_color_matrix=bt601:out_range=pc:flags=accurate_rnd,format=yuvj420p`
+    : `${rgb}${hdr ? '' : ',setparams=color_primaries=bt709:color_trc=iec61966-2-1'}`;
+};
 /** Decode any media to stereo Float32 at 48 kHz */
 export async function pcm(file, { rate = 48000, mono = false } = {}) {
   const { stdout } = await ff(['-i', file, '-vn', '-ac', mono ? '1' : '2', '-ar', String(rate), '-f', 'f32le', '-']);

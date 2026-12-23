@@ -1,7 +1,7 @@
 // Footage in, references studied, fonts fetched.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ff, probe, loudness, Hint } from './home.mjs';
+import { ff, probe, loudness, Hint, still } from './home.mjs';
 import { cutsOf, energy, sheet } from './eyes.mjs';
 import { beats } from './audio.mjs';
 import { inFilter } from './looks.mjs';
@@ -72,7 +72,7 @@ export async function clip(file, dir, { name, from = 0, to, fps = 30, max = 1920
     vf.push(
       'zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p',
     ); // phone HDR → normal colour
-  vf.push(`fps=${fps}`, `scale=${w}:${h}:flags=lanczos`);
+  vf.push(`fps=${fps}`, still(hdr ? { ...i.video, space: 'bt709' } : i.video, `${w}:${h}`, 'jpg'));
   await ff([...cut, '-vf', vf.join(','), '-q:v', '2', path.join(out.replace(/%/g, '%%'), '%05d.jpg')]);
   fs.rmSync(path.join(out, 'move.trf'), { force: true });
   let audio = null;

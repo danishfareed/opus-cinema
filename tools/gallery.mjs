@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ff, probe } from '../skills/opus-cinema/scripts/lib/home.mjs';
+import { ff, probe, still as picture } from '../skills/opus-cinema/scripts/lib/home.mjs';
 
 const [from = 'dist', to = 'site'] = process.argv.slice(2);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
@@ -59,7 +59,7 @@ for (const name of fs.readdirSync(styles).filter((n) => fs.existsSync(path.join(
       '-frames:v',
       '1',
       '-vf',
-      `scale=${wide ? 960 : 540}:-2`,
+      picture(v.video, `${wide ? 960 : 540}:-2`, 'jpg'),
       '-q:v',
       '3',
       poster,
@@ -74,7 +74,7 @@ for (const name of fs.readdirSync(styles).filter((n) => fs.existsSync(path.join(
       '-i',
       master,
       '-vf',
-      `fps=12,scale=${wide ? 640 : 220}:-2:flags=lanczos`,
+      `fps=12,${picture(v.video, `${wide ? 640 : 220}:-2`, 'png')},format=bgra`,
       '-c:v',
       'libwebp_anim',
       '-loop',
@@ -97,6 +97,69 @@ for (const name of fs.readdirSync(styles).filter((n) => fs.existsSync(path.join(
     h: v.video.height,
   });
 }
+// the trailer: a video and a poster for the page, a silent loop for the top of the README
+const trailer = path.join(from, 'trailer.mp4');
+if (fs.existsSync(trailer)) {
+  const v = (await probe(trailer)).video,
+    at = (f) => path.join(to, 'films', f);
+  await ff([
+    '-y',
+    '-i',
+    trailer,
+    '-vf',
+    'scale=1280:-2:flags=lanczos',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'slow',
+    '-crf',
+    '24',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '160k',
+    '-movflags',
+    '+faststart',
+    at('trailer.mp4'),
+  ]);
+  await ff([
+    '-y',
+    '-ss',
+    '20.6',
+    '-i',
+    trailer,
+    '-frames:v',
+    '1',
+    '-vf',
+    picture(v, '1280:-2', 'jpg'),
+    '-q:v',
+    '3',
+    at('trailer.jpg'),
+  ]);
+  await ff([
+    '-y',
+    '-ss',
+    '1.2',
+    '-to',
+    '25',
+    '-i',
+    trailer,
+    '-vf',
+    `fps=10,${picture(v, '760:-2', 'png')},format=bgra`,
+    '-c:v',
+    'libwebp_anim',
+    '-loop',
+    '0',
+    '-q:v',
+    '46',
+    '-compression_level',
+    '6',
+    '-an',
+    at('trailer.webp'),
+  ]);
+}
 const card = (c) => `<figure class="${c.wide ? 'wide' : ''}" id="${c.name}">
   <video src="films/${c.name}.mp4" poster="films/${c.name}.jpg" width="${c.w}" height="${c.h}" preload="none" playsinline loop controls aria-label="${esc(c.film)}"></video>
   <figcaption><h2>${c.name}</h2><p>${esc(c.film)}</p><p class="feel">${esc(c.feels)}</p><p class="use">For ${esc(c.uses)}.</p><code>“… in the ${c.name} style”</code></figcaption>
@@ -113,7 +176,9 @@ const docs = path.join(root, 'docs'),
   page = 'https://danishfareed.github.io/opus-cinema/',
   file = path.join(root, 'README.md');
 fs.mkdirSync(docs, { recursive: true });
-for (const c of cards) fs.copyFileSync(path.join(to, 'films', `${c.name}.webp`), path.join(docs, `${c.name}.webp`));
+for (const n of [...cards.map((c) => c.name), 'trailer'])
+  if (fs.existsSync(path.join(to, 'films', `${n}.webp`)))
+    fs.copyFileSync(path.join(to, 'films', `${n}.webp`), path.join(docs, `${n}.webp`));
 const cell = (c) =>
   `<td align="center" valign="top"${c.span ? ` colspan="${c.span}"` : ' width="20%"'}><a href="${page}#${c.name}"><img src="docs/${c.name}.webp" width="${c.span ? 126 * c.span : 160}" alt="${esc(c.film)}"></a><br><b>${c.name}</b></td>`;
 const tall = cards.filter((c) => !c.wide),

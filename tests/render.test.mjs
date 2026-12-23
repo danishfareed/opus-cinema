@@ -120,6 +120,56 @@ test('a frame the graphics card lost is drawn again', { timeout: 300000 }, async
   assert.ok(Math.min(...px) > 60, [...px].join(' '));
 });
 
+test('footage and contact sheets keep the exact colours of a video', { timeout: 120000 }, async () => {
+  const want = [200, 50, 30],
+    near = (p, k = 0) => want.every((v, c) => Math.abs(p[k + c] - v) <= 3),
+    make = (name, tags) =>
+      ff([
+        '-f',
+        'lavfi',
+        '-i',
+        'color=0xc8321e:s=1280x720:r=10:d=1',
+        '-vf',
+        'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
+        ...tags,
+        at(name),
+      ]);
+  await make('tagged.mp4', [
+    '-colorspace',
+    'bt709',
+    '-color_primaries',
+    'bt709',
+    '-color_trc',
+    'bt709',
+    '-color_range',
+    'tv',
+  ]);
+  await make('plain.mp4', ['-bsf:v', 'h264_metadata=matrix_coefficients=2']);
+  fs.mkdirSync(at('red'));
+  for (const n of ['tagged', 'plain']) {
+    oc('clip', `${n}.mp4`, 'red', '--fps', '10');
+    const jpg = (
+      await ff([
+        '-i',
+        at(`red/assets/clips/${n}/00003.jpg`),
+        '-vf',
+        'crop=2:2:600:300',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgb24',
+        '-',
+      ])
+    ).stdout;
+    assert.ok(near(jpg), `${n} clip: ${[...jpg]}`);
+    oc('sheet', `${n}.mp4`, '--out', at(`${n}.png`));
+    const all = (await ff(['-i', at(`${n}.png`), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])).stdout;
+    let same = 0;
+    for (let k = 0; k < all.length; k += 3) same += near(all, k);
+    assert.ok(same > 10000, `${n} sheet: only ${same} pixels have the right colour`);
+  }
+});
+
 test('help for one command, and plain words for a missing video', () => {
   assert.match(oc('render', '--help'), /--crf/);
   assert.throws(() => oc('sheet', 'nope.mp4'), /No such video/);
