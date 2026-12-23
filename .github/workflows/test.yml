@@ -20,12 +20,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - { os: ubuntu-latest, node: 20 }
+          - { os: windows-latest, node: 24 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 22 }
+        with: { node-version: '${{ matrix.node }}' }
       - run: node skills/opus-cinema/scripts/oc.mjs setup
       - run: npm run test:render

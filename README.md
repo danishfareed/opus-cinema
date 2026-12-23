@@ -75,7 +75,7 @@ Every one of these is made of code. No stock footage, no image or video generato
 <table>
 <tr>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#billboard"><img src="docs/billboard.webp" width="160" alt="Go outside, a ten-second argument for leaving the house"></a><br><b>billboard</b></td>
-<td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#camcorder"><img src="docs/camcorder.webp" width="160" alt="four birthdays on one tape, and the one person who is never in the picture"></a><br><b>camcorder</b></td>
+<td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#camcorder"><img src="docs/camcorder.webp" width="160" alt="Four birthdays on one tape, and the one person who is never in the picture"></a><br><b>camcorder</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#clay"><img src="docs/clay.webp" width="160" alt="MON. A clay cup sleeps through Monday, until the sign over its head swings round and says NOW"></a><br><b>clay</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#departures"><img src="docs/departures.webp" width="160" alt="Stay, a departure board that offers the whole world and then changes its mind"></a><br><b>departures</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#dossier"><img src="docs/dossier.webp" width="160" alt="The Last Slice, the inquiry into a missing piece of cake, led by the person who ate it"></a><br><b>dossier</b></td>
@@ -88,15 +88,15 @@ Every one of these is made of code. No stock footage, no image or video generato
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#ledger"><img src="docs/ledger.webp" width="160" alt="How long does a billion take? World population from 1804 to 2022"></a><br><b>ledger</b></td>
 </tr>
 <tr>
-<td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#microcosm"><img src="docs/microcosm.webp" width="160" alt="a cell divides, and one of the two becomes the cell of the first frame"></a><br><b>microcosm</b></td>
+<td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#microcosm"><img src="docs/microcosm.webp" width="160" alt="A cell divides, and one of the two becomes the cell of the first frame"></a><br><b>microcosm</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#miniature"><img src="docs/miniature.webp" width="160" alt="Unwind. The last train of the evening, and what makes it run"></a><br><b>miniature</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#nocturne"><img src="docs/nocturne.webp" width="160" alt="Four shots of a perfume bottle that the light has to find."></a><br><b>nocturne</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#orbit"><img src="docs/orbit.webp" width="160" alt="&quot;This sunrise already happened.&quot; The ride of the light, 8 minutes 20 seconds"></a><br><b>orbit</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#papertheatre"><img src="docs/papertheatre.webp" width="160" alt="A small ship. A big storm. A small ship"></a><br><b>papertheatre</b></td>
 </tr>
 <tr>
-<td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#phosphor"><img src="docs/phosphor.webp" width="160" alt="a tool called alibi finds the commit that broke it, and then finds you an excuse"></a><br><b>phosphor</b></td>
-<td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#pixel"><img src="docs/pixel.webp" width="160" alt="a lost sock breaks out of the washing machine, crosses town, and finds the other one"></a><br><b>pixel</b></td>
+<td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#phosphor"><img src="docs/phosphor.webp" width="160" alt="A tool called alibi finds the commit that broke it, and then finds you an excuse"></a><br><b>phosphor</b></td>
+<td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#pixel"><img src="docs/pixel.webp" width="160" alt="A lost sock breaks out of the washing machine, crosses town, and finds the other one"></a><br><b>pixel</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#riso"><img src="docs/riso.webp" width="160" alt="Moth Market, a poster for a night market where moths buy light, until the sun comes up"></a><br><b>riso</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#skylight"><img src="docs/skylight.webp" width="160" alt="A sunset isn't red. It's what's left of blue."></a><br><b>skylight</b></td>
 <td align="center" valign="top" width="20%"><a href="https://danishfareed.github.io/opus-cinema/#teardown"><img src="docs/teardown.webp" width="160" alt="Dunnock P4, an invented pocket radio that comes apart beautifully and goes back together almost completely"></a><br><b>teardown</b></td>

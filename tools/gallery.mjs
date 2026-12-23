@@ -92,14 +92,14 @@ for (const name of fs.readdirSync(styles).filter((n) => fs.existsSync(path.join(
     feels: field(md, 'feels'),
     uses: field(md, 'for'),
     method: field(md, 'method'),
-    film: field(md, 'film'),
+    film: field(md, 'film').replace(/^[a-z]/, (l) => l.toUpperCase()),
     w: v.video.width,
     h: v.video.height,
   });
 }
 const card = (c) => `<figure class="${c.wide ? 'wide' : ''}" id="${c.name}">
   <video src="films/${c.name}.mp4" poster="films/${c.name}.jpg" width="${c.w}" height="${c.h}" preload="none" playsinline loop controls aria-label="${esc(c.film)}"></video>
-  <figcaption><h2>${c.name}</h2><p>${esc(c.film)}</p><p class="feel">${esc(c.feels)}</p><p class="use">For ${esc(c.uses)}.</p><code>oc new my-film --style ${c.name}</code></figcaption>
+  <figcaption><h2>${c.name}</h2><p>${esc(c.film)}</p><p class="feel">${esc(c.feels)}</p><p class="use">For ${esc(c.uses)}.</p><code>“… in the ${c.name} style”</code></figcaption>
 </figure>`;
 const html = fs
   .readFileSync(path.join(root, 'tools/gallery.html'), 'utf8')

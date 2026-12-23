@@ -3,6 +3,7 @@ name: flour
 feels: warm, early, appetising, a little wistful
 for: bakeries, cafés, restaurants, markets and any small business with one fact to tell: opening hours, a date, a price, "only today"
 method: real 3D seen from above, words sifted into flour, objects that leave clean prints when they are taken
+poster: 5.4
 film: Eleven loaves make a 6. The counter turns while hands take them, and what is left is a 9
 ---
 
