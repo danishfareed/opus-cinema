@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Opus Cinema: films made of code</title>
+    <title>Opus Cinema: a film studio for Claude</title>
     <meta
       name="description"
-      content="Short films written, lit, scored and rendered in code by Claude, with the source of each one."
+      content="Films written, staged, lit, filmed and scored by Claude, with the complete source of each one."
     />
-    <meta property="og:title" content="Opus Cinema: say what you want to see, get a finished film" />
-    <meta property="og:image" content="https://danishfareed.github.io/opus-cinema/films/trailer.jpg" />
+    <meta property="og:title" content="Opus Cinema: say what you want to see, get a film with a story in it" />
+    <meta property="og:image" content="https://danishfareed.github.io/opus-cinema/films/card.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <style>
       :root {
@@ -55,13 +55,79 @@
         margin: 0 0 14px;
         font-size: 20px;
       }
-      .trailer {
-        display: block;
-        width: 100%;
-        height: auto;
-        max-width: 1264px;
-        margin: 36px 0 0;
-        background: #000;
+      .reel {
+        max-width: 1320px;
+        margin: 0 auto 96px;
+        padding: 0 28px;
+        display: grid;
+        grid-template-columns: minmax(0, min(56vh, 520px)) minmax(0, 46ch);
+        gap: clamp(28px, 6vw, 96px);
+        align-items: end;
+        scroll-margin-top: 24px;
+      }
+      .first {
+        max-width: 1320px;
+        margin: 0 auto 120px;
+        padding: 40px 28px 0;
+      }
+      .first header {
+        padding: 0 0 40px;
+      }
+      .first .reel {
+        padding: 0;
+        margin: 0;
+      }
+      @media (min-width: 900px) {
+        .first {
+          display: grid;
+          grid-template: 'intro film' auto 'words film' 1fr / minmax(0, 1fr) minmax(0, min(50vh, 520px));
+          column-gap: clamp(28px, 6vw, 96px);
+        }
+        .first header {
+          grid-area: intro;
+          margin: 0;
+        }
+        .first .reel {
+          display: contents;
+        }
+        .first .reel video {
+          grid-area: film;
+        }
+        .first .reel > div {
+          grid-area: words;
+          align-self: end;
+          max-width: 46ch;
+        }
+      }
+      .reel h2 {
+        font-size: clamp(36px, 5vw, 64px);
+        line-height: 1;
+        margin: 0 0 18px;
+      }
+      .reel p {
+        margin: 0 0 14px;
+        font-size: 19px;
+      }
+      .reel .slate {
+        color: var(--key);
+        font-size: 15px;
+      }
+      .dim {
+        color: var(--dim);
+      }
+      .drawn {
+        padding-top: 56px;
+        border-top: 1px solid var(--line);
+      }
+      .drawn h2 {
+        font-size: clamp(32px, 4vw, 52px);
+        margin: 0 0 14px;
+      }
+      @media (max-width: 760px) {
+        .reel {
+          grid-template-columns: minmax(0, 1fr);
+          margin-bottom: 72px;
+        }
       }
       main {
         max-width: 1320px;
@@ -121,27 +187,45 @@
     </style>
   </head>
   <body>
-    <header>
-      <h1>Films made of code</h1>
+    <div class="first" id="the-call">
+      <header>
+        <h1>Say it. See it filmed.</h1>
+        <p>
+          Opus Cinema is a free skill for Claude. You say what you want to see. It finds the story, stages it in 3D,
+          films it, and cuts, grades and scores it on your own machine.
+        </p>
+        <p><a href="https://github.com/danishfareed/opus-cinema">Get it on GitHub</a></p>
+      </header>
+      <section class="reel">
+  <video src="films/the-call.mp4" poster="films/the-call.jpg" width="1080" height="1920" preload="metadata" playsinline controls aria-label="The Call"></video>
+  <div>
+    
+    <h2>The Call</h2>
+    <p>A payphone rings on an empty street. Who would call an empty street?</p>
+    <p>Three shots, no words. Claude wrote the story, built the street from scanned objects, lit it, filmed it with a virtual camera and made every sound. It ran on a laptop and cost nothing.</p>
+    <p class="dim">Turn the sound on. The end is something you hear.</p>
+    <p><a href="https://github.com/danishfareed/opus-cinema/tree/main/skills/opus-cinema/films/the-call">The script, the set and the sound of this film</a></p>
+  </div>
+</section>
+    </div>
+    <section class="reel" id="keeper">
+  <video src="films/keeper.mp4" poster="films/keeper.jpg" width="1080" height="1920" preload="metadata" playsinline controls aria-label="The Keeper"></video>
+  <div>
+    <p class="slate">3D draft, waiting for its first real take</p>
+    <h2>The Keeper</h2>
+    <p>On his last night a lighthouse keeper switches off the light. Then something out in the dark calls.</p>
+    <p>This is how a film looks before it costs anything: every movement, lens, cut and sound is decided, with coloured figures. A video model then follows it and gives him a face, a wet coat and a storm.</p>
+    <p class="dim">Nobody has paid for that take yet, so here is the draft and not a promise.</p>
+    <p><a href="https://github.com/danishfareed/opus-cinema/tree/main/skills/opus-cinema/films/keeper">The script, the set and the sound of this film</a></p>
+  </div>
+</section>
+    <header class="drawn" id="drawn">
+      <h2>Drawn films</h2>
       <p>
-        Opus Cinema is a free Claude skill. You say what you want, and it directs, lights, animates, scores and renders
-        a finished video on your own machine.
+        Not everything should look filmed. These
+        22
+        are made of code from the first to the last frame. Each is a style you can ask for by name.
       </p>
-      <p>
-        No stock footage, no image or video generators. Every one is a style you can ask for by name. Turn the sound on.
-        <a href="https://github.com/danishfareed/opus-cinema">Get it on GitHub</a>
-      </p>
-      <video
-        class="trailer"
-        src="films/trailer.mp4"
-        poster="films/trailer.jpg"
-        width="1920"
-        height="1080"
-        preload="none"
-        playsinline
-        controls
-        aria-label="Trailer"
-      ></video>
     </header>
     <main>
       <figure class="" id="billboard">
