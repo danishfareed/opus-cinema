@@ -6,7 +6,7 @@ The films carry small font files so that they look the same on every machine. Th
 |---|---|---|---|
 | Abril Fatface | Copyright (c) 2011, Copyright (c) 2011, TypeTogether (www.type-together.com info@type-together.com), with Reserved Font Names "Abril" and "Abril Fatface" | OFL-1.1 | ledger |
 | Archivo | Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) | OFL-1.1 | type |
-| Barlow Semi Condensed | Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) | OFL-1.1 | departures |
+| Barlow Semi Condensed | Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) | OFL-1.1 | departures, the-call |
 | Bodoni Moda | Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni) | OFL-1.1 | ledger |
 | Bricolage Grotesque | Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage) | OFL-1.1 | voice |
 | Caprasimo | Copyright 2023 The Caprasimo Project Authors (https://github.com/docrepair-fonts/caprasimo-fonts). | OFL-1.1 | flour |

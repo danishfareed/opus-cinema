@@ -4,6 +4,7 @@ import path from 'node:path';
 import { lostIn } from './render.mjs';
 import { openFilm, defaultTabs } from './stage.mjs';
 import { energy, source, cutsOf } from './eyes.mjs';
+import { standIns } from './media.mjs';
 import { loudness, probe, pcm } from './home.mjs';
 
 // Runs in the page: every line of visible text with its box, size, colour and what lies behind it is judged later from pixels.
@@ -195,6 +196,10 @@ export async function check(arg, { json = false } = {}) {
     film = await openFilm(arg, { samples: 0.1, scale: SCALE, fast: true, tabs: Math.min(4, defaultTabs()) });
     meta = film.meta;
     audioFile = meta.audio ? path.join(meta.dir, meta.audio) : null;
+    for (const c of standIns(meta.dir)) {
+      const s = meta.shots?.find((x) => x.id === c.id);
+      if (s || !meta.shots) add('fail', 'stand-in', `shot "${c.id}" ${c.note}`, s?.start ?? null);
+    }
     try {
       const k = Math.min(meta.width, meta.height) / 1080,
         N = Math.max(2, Math.floor(meta.duration * RATE)),

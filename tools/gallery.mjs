@@ -6,10 +6,93 @@ import { ff, probe, still as picture } from '../skills/opus-cinema/scripts/lib/h
 
 const [from = 'dist', to = 'site'] = process.argv.slice(2);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
-  styles = path.join(root, 'skills/opus-cinema/styles');
+  styles = path.join(root, 'skills/opus-cinema/styles'),
+  films = path.join(root, 'skills/opus-cinema/films'),
+  docs = path.join(root, 'docs');
 const field = (text, k) => new RegExp(`^${k}: (.*)$`, 'm').exec(text)?.[1] ?? '';
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const fresh = (f, master) => fs.existsSync(f) && fs.statSync(f).mtimeMs > fs.statSync(master).mtimeMs;
+const encode = (master, out, width, crf, sound = '128k') =>
+  ff(
+    [
+      '-y',
+      '-i',
+      master,
+      '-vf',
+      `scale=${width}:-2:flags=lanczos`,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'slow',
+      '-crf',
+      `${crf}`,
+    ].concat(['-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', sound, '-movflags', '+faststart', out]),
+  );
 fs.mkdirSync(path.join(to, 'films'), { recursive: true });
+fs.mkdirSync(docs, { recursive: true });
+
+// The filmed ones: large on the page, and one wide picture each for the README.
+const lead = {
+  'the-call': { at: [0.7, 3.5, 6.9], moving: 3.2, poster: 2.2 }, // three shots side by side, moving
+  keeper: { at: [2.0, 7.6, 9.0, 11.5, 14.2, 17.6], poster: 17.6, draft: true },
+};
+const reels = [];
+for (const [name, l] of Object.entries(lead)) {
+  const master = path.join(from, `${name}.mp4`);
+  if (!fs.existsSync(master)) {
+    console.warn(`no master for ${name}`);
+    continue;
+  }
+  const md = fs.readFileSync(path.join(films, name, 'FILM.md'), 'utf8'),
+    v = (await probe(master)).video,
+    at = (ext) => path.join(to, 'films', `${name}.${ext}`),
+    strip = path.join(docs, `${name}.${l.moving ? 'webp' : 'jpg'}`);
+  if (!fresh(at('mp4'), master)) await encode(master, at('mp4'), Math.min(v.width, 720), 22, '160k');
+  if (!fresh(at('jpg'), master))
+    await ff([
+      '-y',
+      '-ss',
+      `${l.poster}`,
+      '-i',
+      master,
+      '-frames:v',
+      '1',
+      '-vf',
+      picture(v, '720:-2', 'jpg'),
+      '-q:v',
+      '3',
+      at('jpg'),
+    ]);
+  if (!fresh(strip, master)) {
+    const each = `${Math.floor(1200 / l.at.length / 2) * 2}:-2`,
+      gap = `pad=iw+8:ih:0:0:color=0x11100e`;
+    const graph = l.at.map(
+      (_, i) =>
+        `[${i}:v]${l.moving ? 'fps=12,' : ''}${picture(v, each, l.moving ? 'png' : 'jpg')}${i < l.at.length - 1 ? `,${gap}` : ''}[p${i}]`,
+    );
+    await ff([
+      '-y',
+      ...l.at.flatMap((t) => ['-ss', `${t}`, ...(l.moving ? ['-t', `${l.moving}`] : []), '-i', master]),
+      '-filter_complex',
+      `${graph.join(';')};${l.at.map((_, i) => `[p${i}]`).join('')}hstack=inputs=${l.at.length}${l.moving ? ',format=bgra' : ''}`,
+      ...(l.moving
+        ? ['-c:v', 'libwebp_anim', '-loop', '0', '-q:v', '60', '-compression_level', '6']
+        : ['-frames:v', '1', '-q:v', '3']),
+      '-an',
+      strip,
+    ]);
+  }
+  reels.push({
+    name,
+    md,
+    draft: l.draft,
+    w: v.width,
+    h: v.height,
+    title: /^# (.*)$/m.exec(md)[1],
+    film: field(md, 'film'),
+    filmed: field(md, 'filmed'),
+  });
+}
 
 const cards = [];
 for (const name of fs.readdirSync(styles).filter((n) => fs.existsSync(path.join(styles, n, 'STYLE.md')))) {
@@ -25,31 +108,8 @@ for (const name of fs.readdirSync(styles).filter((n) => fs.existsSync(path.join(
     poster = path.join(to, 'films', `${name}.jpg`),
     loop = path.join(to, 'films', `${name}.webp`),
     still = +(field(md, 'poster') || v.duration * 0.45);
-  const fresh = (f) => fs.existsSync(f) && fs.statSync(f).mtimeMs > fs.statSync(master).mtimeMs;
-  if (!fresh(film))
-    await ff([
-      '-y',
-      '-i',
-      master,
-      '-vf',
-      `scale=${wide ? '960:-2' : '540:-2'}:flags=lanczos`,
-      '-c:v',
-      'libx264',
-      '-preset',
-      'slow',
-      '-crf',
-      '26',
-      '-pix_fmt',
-      'yuv420p',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '128k',
-      '-movflags',
-      '+faststart',
-      film,
-    ]);
-  if (!fresh(poster))
+  if (!fresh(film, master)) await encode(master, film, wide ? 960 : 540, 26);
+  if (!fresh(poster, master))
     await ff([
       '-y',
       '-ss',
@@ -64,7 +124,7 @@ for (const name of fs.readdirSync(styles).filter((n) => fs.existsSync(path.join(
       '3',
       poster,
     ]);
-  if (!fresh(loop))
+  if (!fresh(loop, master))
     await ff([
       '-y',
       '-ss',
@@ -97,86 +157,48 @@ for (const name of fs.readdirSync(styles).filter((n) => fs.existsSync(path.join(
     h: v.video.height,
   });
 }
-// the trailer: a video and a poster for the page, a silent loop for the top of the README
-const trailer = path.join(from, 'trailer.mp4');
-if (fs.existsSync(trailer)) {
-  const v = (await probe(trailer)).video,
-    at = (f) => path.join(to, 'films', f);
-  await ff([
-    '-y',
-    '-i',
-    trailer,
-    '-vf',
-    'scale=1280:-2:flags=lanczos',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'slow',
-    '-crf',
-    '24',
-    '-pix_fmt',
-    'yuv420p',
-    '-c:a',
-    'aac',
-    '-b:a',
-    '160k',
-    '-movflags',
-    '+faststart',
-    at('trailer.mp4'),
-  ]);
-  await ff([
-    '-y',
-    '-ss',
-    '20.6',
-    '-i',
-    trailer,
-    '-frames:v',
-    '1',
-    '-vf',
-    picture(v, '1280:-2', 'jpg'),
-    '-q:v',
-    '3',
-    at('trailer.jpg'),
-  ]);
-  await ff([
-    '-y',
-    '-ss',
-    '1.2',
-    '-to',
-    '25',
-    '-i',
-    trailer,
-    '-vf',
-    `fps=10,${picture(v, '760:-2', 'png')},format=bgra`,
-    '-c:v',
-    'libwebp_anim',
-    '-loop',
-    '0',
-    '-q:v',
-    '46',
-    '-compression_level',
-    '6',
-    '-an',
-    at('trailer.webp'),
-  ]);
-}
+const copy = {
+  'the-call': `<p>Three shots, no words. Claude wrote the story, built the street from scanned objects, lit it, filmed it with a virtual camera and made every sound. It ran on a laptop and cost nothing.</p>
+    <p class="dim">Turn the sound on. The end is something you hear.</p>`,
+  keeper: `<p>This is how a film looks before it costs anything: every movement, lens, cut and sound is decided, with coloured figures. A video model then follows it and gives him a face, a wet coat and a storm.</p>
+    <p class="dim">Nobody has paid for that take yet, so here is the draft and not a promise.</p>`,
+};
 const card = (c) => `<figure class="${c.wide ? 'wide' : ''}" id="${c.name}">
   <video src="films/${c.name}.mp4" poster="films/${c.name}.jpg" width="${c.w}" height="${c.h}" preload="none" playsinline loop controls aria-label="${esc(c.film)}"></video>
   <figcaption><h2>${c.name}</h2><p>${esc(c.film)}</p><p class="feel">${esc(c.feels)}</p><p class="use">For ${esc(c.uses)}.</p><code>“… in the ${c.name} style”</code></figcaption>
 </figure>`;
+const reel = (r) => `<section class="reel"${r === reels[0] ? '' : ` id="${r.name}"`}>
+  <video src="films/${r.name}.mp4" poster="films/${r.name}.jpg" width="${r.w}" height="${r.h}" preload="metadata" playsinline controls aria-label="${esc(r.title)}"></video>
+  <div>
+    ${r.draft ? '<p class="slate">3D draft, waiting for its first real take</p>' : ''}
+    <h2>${esc(r.title)}</h2>
+    <p>${esc(r.film)}</p>
+    ${copy[r.name]}
+    <p><a href="https://github.com/danishfareed/opus-cinema/tree/main/skills/opus-cinema/films/${r.name}">The script, the set and the sound of this film</a></p>
+  </div>
+</section>`;
 const html = fs
   .readFileSync(path.join(root, 'tools/gallery.html'), 'utf8')
+  .replace('<!--FIRST-->', () => (reels[0] ? reel(reels[0]) : ''))
+  .replace('<!--REELS-->', () => reels.slice(1).map(reel).join('\n'))
   .replace('<!--CARDS-->', () => cards.map(card).join('\n'))
   .replaceAll('<!--N-->', String(cards.length));
 fs.writeFileSync(path.join(to, 'index.html'), html);
 fs.writeFileSync(path.join(to, '.nojekyll'), '');
 
 // The README shows the same films: small moving pictures in docs/, and a grid between two markers.
-const docs = path.join(root, 'docs'),
-  page = 'https://danishfareed.github.io/opus-cinema/',
+// what a link to the page looks like in a chat: the three shots side by side
+const call = path.join(from, 'the-call.mp4'),
+  card_ = path.join(to, 'films', 'card.jpg');
+if (fs.existsSync(call) && !fresh(card_, call)) {
+  const v = (await probe(call)).video;
+  // prettier-ignore
+  await ff(['-y', ...[2.2, 4.6, 7.3].flatMap((t) => ['-ss', `${t}`, '-i', call]), '-filter_complex',
+    `${[0, 1, 2].map((i) => `[${i}:v]${picture(v, '400:-2', 'jpg')},crop=400:630[p${i}]`).join(';')};[p0][p1][p2]hstack=inputs=3`, '-frames:v', '1', '-q:v', '3', card_]);
+}
+const page = 'https://danishfareed.github.io/opus-cinema/',
   file = path.join(root, 'README.md');
-fs.mkdirSync(docs, { recursive: true });
-for (const n of [...cards.map((c) => c.name), 'trailer'])
+for (const n of cards.map((c) => c.name))
   if (fs.existsSync(path.join(to, 'films', `${n}.webp`)))
     fs.copyFileSync(path.join(to, 'films', `${n}.webp`), path.join(docs, `${n}.webp`));
 const cell = (c) =>
@@ -198,4 +220,4 @@ fs.writeFileSync(
     .replace(/(<!--GRID-->)[\s\S]*(<!--\/GRID-->)/, (_, a, b) => `${a}\n${grid}\n${b}`)
     .replace(/(<!--N-->)\d*/g, (_, a) => a + cards.length),
 );
-console.log(`${cards.length} films → ${to}/index.html`);
+console.log(`${reels.length} films, ${cards.length} drawn styles → ${to}/index.html`);

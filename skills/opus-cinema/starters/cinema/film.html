@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A film shot on a set</title>
+    <style>
+      canvas {
+        position: absolute;
+        inset: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="film"><canvas id="c"></canvas></main>
+    <script type="module">
+      // The cutting room: every shot is a clip, whoever filmed it (the set, a phone or a video model)
+      import { film } from 'opus';
+      import { clip } from 'opus/footage.js';
+      import { size, fps, shots, cues } from './timeline.js';
+
+      let x, W, H;
+      const roll = {};
+      film({
+        size,
+        fps,
+        cues,
+        look: 'film',
+        audio: 'audio/mix.wav',
+        async ready(f) {
+          ({ width: W, height: H } = f);
+          const c = document.querySelector('#c');
+          [c.width, c.height] = [W, H];
+          x = c.getContext('2d');
+          for (const s of shots) roll[s.id] = await clip(`assets/clips/${s.id}`);
+        },
+        shots: shots.map((s) => ({ ...s, draw: ({ t }) => roll[s.id].draw(x, W, H, t) })),
+      });
+    </script>
+  </body>
+</html>

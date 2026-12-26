@@ -1,6 +1,6 @@
 # Formats: the kinds of film people ask for
 
-Each entry gives the shape that works, the usual failure, and where to look for the craft. Use it to start, then break one thing on purpose.
+Each entry gives the shape that works, the usual failure, and where to look for the craft. Every one of them still needs somebody who wants something: `story.md`. Use it to start, then break one thing on purpose.
 
 ## Product film (6 to 30 s)
 **Shape:** detail, detail, use, whole, name. The whole object appears once, late, like an entrance.

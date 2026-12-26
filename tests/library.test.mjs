@@ -12,8 +12,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   skill = path.join(root, 'skills/opus-cinema');
 const read = (...p) => fs.readFileSync(path.join(skill, ...p), 'utf8'),
   folders = (d) => fs.readdirSync(path.join(skill, d)).filter((n) => !n.startsWith('.'));
-const films = [...folders('styles').map((n) => `styles/${n}`), ...folders('starters').map((n) => `starters/${n}`)];
-const docs = ['SKILL.md', ...folders('references').map((f) => `references/${f}`)];
+const films = ['styles', 'starters', 'films'].flatMap((d) => folders(d).map((n) => `${d}/${n}`));
+const docs = [
+  'SKILL.md',
+  ...folders('references').map((f) => `references/${f}`),
+  ...folders('films').map((n) => `films/${n}/FILM.md`),
+];
 
 for (const dir of films) {
   test(`${dir} is complete`, async () => {
@@ -64,6 +68,26 @@ for (const name of folders('styles')) {
   });
 }
 
+for (const name of folders('films')) {
+  test(`films/${name} tells its story and can be filmed`, async () => {
+    const md = read('films', name, 'FILM.md');
+    assert.match(md, new RegExp(`^name: ${name}$`, 'm'));
+    for (const k of ['WHO', 'WANTS', 'BUT', 'SO', 'NOW']) assert.match(md, new RegExp(`^${k} +\\S`, 'm'), `needs ${k}`);
+    const { shots, cues, cast } = await import(pathToFileURL(path.join(skill, 'films', name, 'timeline.js'))),
+      py = ['stage.py', 'draft.py']
+        .filter((f) => fs.existsSync(path.join(skill, 'films', name, f)))
+        .map((f) => read('films', name, f))
+        .join('\n');
+    for (const s of shots) {
+      assert.ok(py.includes(`'${s.id}': camera(`), `no camera for "${s.id}"`);
+      if (s.by === 'ai')
+        assert.ok(s.does && s.with.every((w) => cast[w]), `"${s.id}" says what happens and who is in it`);
+    }
+    for (const m of py.matchAll(/cues\['(\w+)'\]|\bc\['(\w+)'\]/g))
+      assert.ok((m[1] ?? m[2]) in cues, `cue ${m[1] ?? m[2]}`);
+  });
+}
+
 test('SKILL.md fits the limits of the format', () => {
   const md = read('SKILL.md'),
     front = md.split('---')[1],
@@ -81,7 +105,7 @@ test('documents only name files, commands and functions that exist', async () =>
     for (const m of read('engine', f).matchAll(/export (?:async )?(?:const|function) (\w+)/g)) exported.add(m[1]);
   for (const d of docs) {
     const text = read(d);
-    for (const m of text.matchAll(/`((?:references|styles|starters)\/[\w-]+(?:\.md)?)`/g))
+    for (const m of text.matchAll(/`((?:references|styles|starters|films)\/[\w-]+(?:\.md)?)`/g))
       assert.ok(fs.existsSync(path.join(skill, m[1])), `${d} points to ${m[1]}`);
     for (const m of text.matchAll(/(?<![\w/-])oc ([a-z]+)\b/g))
       if (!['means', 'below'].includes(m[1]))

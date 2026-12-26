@@ -170,6 +170,72 @@ test('footage and contact sheets keep the exact colours of a video', { timeout: 
   }
 });
 
+test('a blind viewer gets pictures and questions, and no hint', { timeout: 120000 }, async () => {
+  await ff(['-y', '-f', 'lavfi', '-i', 'testsrc2=size=180x320:rate=24:duration=3', at('secret-title.mp4')]);
+  const said = oc('audience', 'secret-title.mp4'),
+    file = /Look at the picture (\S+\.png)/.exec(said)[1];
+  assert.ok((await probe(file)).video.width >= 1000);
+  assert.doesNotMatch(said, /secret/);
+  assert.match(said, /what do they want/);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['film.png'], 'nothing else to peek at');
+  fs.rmSync(path.dirname(file), { recursive: true });
+});
+
+test('a shot that was never filmed says how to film it', { timeout: 120000 }, () => {
+  oc('new', 'unfilmed');
+  assert.throws(() => oc('still', 'unfilmed', '1'), /oc shoot/);
+});
+
+// Blender itself is too big for every test run. This one takes the same orders and hands in grey pictures
+test(
+  'the set: a quick look keeps the finished frames, and other footage is refused before filming',
+  { skip: process.platform === 'win32', timeout: 120000 },
+  async () => {
+    oc('new', 'set', '--kind', 'cinema');
+    const home = at('set 50%'), // an awkward name on purpose
+      count = at('filmed.txt'),
+      fake = at('blender');
+    fs.renameSync(at('set'), home);
+    fs.writeFileSync(
+      path.join(home, 'timeline.js'),
+      `export const size = '9:16', fps = 10; export const shots = [{ id: 'a', dur: 0.5, by: 'set' }, { id: '门', dur: 0.3 }]; export const cues = {};`,
+    );
+    await ff(['-y', '-f', 'lavfi', '-i', 'color=gray:s=64x114', '-frames:v', '1', at('grey.png')]);
+    fs.writeFileSync(
+      fake,
+      `#!${process.execPath}
+const fs = require('fs'), job = JSON.parse(fs.readFileSync(process.argv.at(-1)));
+for (const f of job.frames) { fs.copyFileSync(${JSON.stringify(at('grey.png'))}, f.file); fs.appendFileSync(${JSON.stringify(count)}, f.shot); console.log('FRAME ' + f.shot + ' 0 0.1'); }`,
+      { mode: 0o755 },
+    );
+    process.env.OPUS_CINEMA_BLENDER = fake;
+    const filmed = () => (fs.existsSync(count) ? fs.readFileSync(count, 'utf8').length : 0),
+      clip = (id) => JSON.parse(fs.readFileSync(path.join(home, 'assets/clips', id, 'clip.json'), 'utf8'));
+    try {
+      oc('shoot', home);
+      assert.equal(filmed(), 8);
+      assert.deepEqual([clip('a').frames, clip('门').frames, clip('a').draft], [5, 3, false]);
+      oc('shoot', home, '--draft');
+      assert.equal(filmed(), 16);
+      assert.equal(clip('a').draft, true);
+      oc('shoot', home);
+      assert.equal(filmed(), 16, 'the finished frames were still there');
+      assert.equal(clip('a').draft, false);
+      // the rough draft of an AI shot gives way to the set; something the user brought does not, and nothing is filmed first
+      fs.writeFileSync(path.join(home, 'assets/clips/a/clip.json'), JSON.stringify({ source: 'draft.py' }));
+      fs.appendFileSync(path.join(home, 'stage.py'), '\n# changed\n');
+      oc('shoot', home, '--shot', 'a');
+      assert.equal(filmed(), 21);
+      fs.writeFileSync(path.join(home, 'assets/clips/a/clip.json'), JSON.stringify({ source: 'holiday.mov' }));
+      fs.appendFileSync(path.join(home, 'stage.py'), '# again\n');
+      assert.throws(() => oc('shoot', home), /holds other footage/);
+      assert.equal(filmed(), 21);
+    } finally {
+      delete process.env.OPUS_CINEMA_BLENDER;
+    }
+  },
+);
+
 test('help for one command, and plain words for a missing video', () => {
   assert.match(oc('render', '--help'), /--crf/);
   assert.throws(() => oc('sheet', 'nope.mp4'), /No such video/);

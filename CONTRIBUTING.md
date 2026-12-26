@@ -3,10 +3,17 @@
 Thank you for thinking about it. The most useful things, in order:
 
 1. **A film that went wrong.** Open an issue with what you asked for, what you got (a still is enough), and the output of `oc doctor`.
-2. **A new style.**
-3. **A correction** to a guide, especially if you do that job for a living.
+2. **A film with a story**, for the AI camera or the set. A take you paid for, good or bad, with its draft: nobody can learn this alone.
+3. **A new drawn style.**
+4. **A correction** to a guide, especially if you do that job for a living.
 
-## Adding a style
+## Adding a film
+
+A film in `skills/opus-cinema/films` is there to learn from. It needs `FILM.md`, `timeline.js`, `film.html`, `score.js` and a `draft.py` or `stage.py`. `FILM.md` has the five lines of the story and says what the earlier versions got wrong.
+
+Before you open a pull request, show it to somebody who knows nothing (`oc audience`) and paste their answers, also the unkind ones. Only things that are yours or free for any use (CC0). No real people, no brands. Attach a small MP4; don't commit videos or props.
+
+## Adding a drawn style
 
 A style is a small finished film that teaches one way of seeing. Copy the closest one in `skills/opus-cinema/styles`, or start with `oc new`.
 

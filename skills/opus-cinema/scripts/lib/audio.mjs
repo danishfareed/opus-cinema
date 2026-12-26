@@ -12,8 +12,22 @@ export async function timing(dir) {
   const f = path.join(dir, 'timeline.js');
   if (fs.existsSync(f)) {
     const m = await import(pathToFileURL(f).href + `?v=${fs.statSync(f).mtimeMs}`),
-      shots = m.shots ? layout(m.shots).map(({ id, start, end }) => ({ id, start, end })) : [];
-    return { ...m, shots, cues: m.cues ?? {}, duration: m.duration ?? Math.max(...shots.map((s) => s.end)) };
+      shots = m.shots
+        ? layout(m.shots).map(({ id, start, end, by, roll }) => ({
+            id,
+            start,
+            end,
+            ...(by && { by }),
+            ...(roll && { roll }),
+          }))
+        : [];
+    return {
+      ...m,
+      plan: m.shots ?? [],
+      shots,
+      cues: m.cues ?? {},
+      duration: m.duration ?? Math.max(...shots.map((s) => s.end)),
+    };
   }
   const film = await openFilm(dir, { samples: 0.05 });
   await film.close();

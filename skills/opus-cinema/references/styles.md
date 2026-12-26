@@ -1,4 +1,6 @@
-# Styles: borrow one, mix two, invent your own
+# Drawn styles: borrow one, mix two, invent your own
+
+For films that should look designed or drawn. If it should look filmed, go to `draft.md` or `set.md`.
 
 A style is a set of decisions that agree with each other. `oc styles` lists the ready ones; `oc styles <word>` searches them. Each is a small finished film with a `STYLE.md` that says why it works, what to change and what never to change.
 

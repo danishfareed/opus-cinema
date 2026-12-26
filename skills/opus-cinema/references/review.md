@@ -4,6 +4,7 @@ A film is not finished when it renders. It is finished when you have watched it 
 
 ## The loop
 
+0. `oc audience`, once the draft plays: can somebody who knows nothing retell the story? (`story.md`)
 1. `oc sheet`: is it one film? Do the shots differ? Does the orange line have a shape?
 2. `oc phone`: is it clear at thumb size in one second?
 3. `oc cuts`: does the eye land in the right place after every cut?
@@ -17,11 +18,12 @@ Look at the images. Write down what you *see*, not what the code should do. Then
 
 ## Scorecard
 
-Score each from 0 to 10 with a reason. Under 8 on any of the first four, or under 7 anywhere, is not done.
+Score each from 0 to 10 with a reason. Under 8 on any of the first five, or under 7 anywhere, is not done.
 
 | | Question |
 |---|---|
 | **Hook** | Would a stranger stop on frame 0? Is there a question by second 1? |
+| **Story** | Who wants what, what do they decide, what is different at the end? Did a stranger see it too? |
 | **Idea** | Can you say it in one sentence? Is it a picture other people wouldn't have made? |
 | **Image** | Does any paused frame look composed and lit on purpose? |
 | **Rhythm** | Is there a slow part, a fast part and a stop? |
@@ -42,6 +44,7 @@ Then the last question: **what would a very good director mock about this?** Fix
 | Looks like 3D | even light, grey reflections, sharp edges | strips and a dark side; `block` for edges; `stop: 2`; grain |
 | Flat | no black, no size contrast | flag one side dark; one element four times bigger |
 | Muddy | many mid-tones, many hues | cut to one hue; lift the subject one stop |
+| Pretty, but nobody cares | nobody in it wants anything | put the want in a hand in the first shot; give the decision a shot (`story.md`) |
 | Boring middle | shots answer nothing | cut one shot; move the best image earlier |
 | Confusing | two things move or speak at once | one lead per beat |
 | Feels long | every shot has equal length | cut the second half of each shot; hold only one |

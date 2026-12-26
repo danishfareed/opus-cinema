@@ -1,16 +1,44 @@
 <div align="center">
 
-<a href="https://danishfareed.github.io/opus-cinema/"><img src="docs/trailer.webp" width="100%" alt="Trailer: short sentences are typed, and a film appears beside each one"></a>
+<a href="https://danishfareed.github.io/opus-cinema/"><img src="docs/the-call.webp" width="100%" alt="Three shots from The Call: a lit payphone on a wet street at night, its receiver shaking as it rings, and a shadow behind a curtain who is on the phone"></a>
 
 # Opus Cinema
 
-**Say what you want to see. Get a finished film.**
+**A film studio for Claude. Say what you want to see. Get a film with a story in it.**
 
-A Claude skill that directs, lights, animates, scores, voices and renders shorts, reels, product films, explainers and trailers. It runs on your own computer, and it's free.
-
-[**Watch the films**](https://danishfareed.github.io/opus-cinema/) · [Install](#install) · [What to ask for](#what-to-ask-for) · [How it works](#how-it-works)
+[**Watch the films**](https://danishfareed.github.io/opus-cinema/) · [Install](#install) · [What to ask for](#what-to-ask-for) · [How it works](#how-it-works) · [What it costs](#what-it-costs)
 
 </div>
+
+The pictures above are from _The Call_, 11 seconds long. Claude wrote it, built the street, lit it, filmed it and made every sound, on a laptop, for free. No footage, no image or video generator. [Watch it with sound](https://danishfareed.github.io/opus-cinema/#the-call): the ending is something you hear.
+
+## Three cameras
+
+Most video skills have one trick. A film needs the right camera for each shot, and one hand that cuts, grades and scores them together.
+
+| Camera                                                                                                                                                                                        | For                               | Cost                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **The AI camera.** Claude stages the scene in 3D first: who stands where, when they turn, how the lens moves. The best video models then turn that draft into real people, animals and places | anything alive                    | your own account with a video service, about a dollar per 5-second shot. You always see the price first |
+| **The set.** Blender with scanned real objects, real lenses and real light                                                                                                                    | streets, rooms, weather, products | free                                                                                                    |
+| **Your footage.** Cut, reframed, captioned, graded                                                                                                                                            | what you already filmed           | free                                                                                                    |
+
+Titles, charts, maps and app screens are drawn in code, sharp at any size.
+
+## Story first
+
+A beautiful clip is forgotten in a minute. So before any camera, Claude writes five lines: who it is about, what they want, what is in the way, what they decide, and what is different at the end. A six-second reel has them, a product film too.
+
+Then it tests the story on someone who doesn't know it. `oc audience` turns the film into plain pictures without names or notes, and a fresh Claude that has never heard of it says what it saw. This is what that did to _The Keeper_, a film about a lighthouse:
+
+|     | The film                                                                                               | The stranger said                                                         |
+| --- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| 1   | A keeper steps out into a storm and a giant whale leaps over the lighthouse                            | "a spectacle with a witness more than a story about someone"              |
+| 2   | He has a suitcase now, and pulls a lever: the light goes out. Something calls. The light comes back on | he is leaving, "probably for good", but "the decision happens off screen" |
+| 3   | He drops the suitcase and goes back, and stands under the whale at the end                             | "I'm not leaving", and at the end "they are no longer alone"                                                                 |
+
+<a href="https://danishfareed.github.io/opus-cinema/#keeper"><img src="docs/keeper.jpg" width="100%" alt="Six moments of the 3D draft of The Keeper: he pulls the lever, listens, leaves the suitcase, the light comes on, the whale rises, he looks up at it"></a>
+
+The stranger also thought he was standing _on_ the suitcase in the last picture, so the camera moved half a metre. All of that happened with coloured figures, before a cent was spent. That is what a draft is for.
 
 ## Install
 
@@ -21,9 +49,9 @@ claude plugin marketplace add danishfareed/opus-cinema
 claude plugin install opus-cinema@opus-cinema
 ```
 
-Start a new session and ask for a video. The first time, Claude downloads the tools it needs (about 110 MB, plus about 600 MB if a film needs a voice).
+Start a new session and ask for a video. Claude downloads what a film needs, the first time it needs it: the basic tools (about 110 MB), Blender for the set and the drafts (about 350 MB), a voice (about 600 MB). Everything goes into one folder, and nothing on your system changes.
 
-You need [Node.js 20 or newer](https://nodejs.org) and Chrome or Edge. Without a browser it downloads one. No Python, no ffmpeg to install, no API keys, no account.
+You need [Node.js 20 or newer](https://nodejs.org) and Chrome or Edge. Without a browser it downloads one.
 
 <details>
 <summary>Other ways to install</summary>
@@ -41,35 +69,59 @@ cp -r opus-cinema/skills/opus-cinema ~/.claude/skills/
 
 </details>
 
-It was built and tested with Claude Opus 5.6. Other strong models that can run commands and open images should manage, but the taste comes from the model, so results will differ.
+It was built and tested with Claude Opus 5.6. Directing a scene in 3D and judging pictures asks a lot of a model, so results with others will differ.
 
 ## What to ask for
 
-> Make me a 15-second reel for my bakery. We open at 6 and sell out by 9.
+> A 15-second film for my bakery. We open at 6 and sell out by 9.
 
-> Launch video for this repo. Read the code first.
-
-> Explain why the sky is dark at night, with a voice, for people who hated physics.
-
-> Here's a 12-minute talk. Find the best 30 seconds, cut the ums, make it vertical, add captions.
+> An old man teaches his dog to wait. The dog is better at it.
 
 > A perfume bottle, almost dark, one line of light. No text until the end.
 
-> Make something that feels like this video. *(with a file)*
+> Launch video for this repo. Read the code first.
 
-### One sentence in, this film out
+> Here's a 12-minute talk. Find the best 30 seconds, cut the ums, make it vertical, add captions.
 
-<a href="https://danishfareed.github.io/opus-cinema/#flour"><img src="docs/bakery.jpg" width="100%" alt="Six frames of the bakery film: loaves form a 6, shadows of hands take them, the counter turns, and the empty prints form a 9"></a>
+> Make something that feels like this video. _(with a file)_
 
-A Claude that had never seen this project got the skill, the first sentence above and about two hours. It noticed that a 6 turned half way round is a 9, baked eleven loaves in code, and wrote a tune with one note per loaf. When a loaf is sold, its note goes missing. [Watch it](https://danishfareed.github.io/opus-cinema/#flour).
+Say as little or as much as you like. With only a topic, it finds the story and tells you which one. Then talk to it like an editor: "slower", "I don't like the middle", "what if she doesn't open the door?"
 
-It's in the library as [`flour`](skills/opus-cinema/styles/flour), with its code tidied and a gap in the 9 closed. The other films took more rounds of notes.
+## How it works
 
-You can say as little or as much as you like. If you give it only a topic, it chooses the idea and tells you which one. Then talk to it like an editor: "slower", "I don't like the middle", "make it feel more expensive".
+```
+story  →  3D draft or set  →  watch it with music  →  your yes to the price  →  takes  →  dailies  →  cut, grade, mix
+free       free                free                                               paid      free       free
+```
 
-## The films
+**You direct, the model performs.** Asked in words, a video model invents its own framing, timing and people, different every time. Shown a draft, it follows. Claude has a small theatre for this: people who walk with planted feet, sit, look, reach, drop things and speak, animals, creatures, cars, crowds, sea. The brief that goes with the draft is written from the same file.
 
-Every one of these is made of code. No stock footage, no image or video generators. Each is a style that Claude can start from, mix, or ignore. [Watch them with sound](https://danishfareed.github.io/opus-cinema/).
+**The film plays before it is paid for.** Every shot starts as its draft, in the real edit, with the real music. You judge the story, the cuts and the rhythm first. Then you see the price, and nothing is ordered above what you agree to.
+
+**Dailies.** Every take is laid under its draft. The studio measures how closely it follows, how late it is and which cuts are wrong, and Claude looks for what numbers miss: hands, eyes, weight, light. Bad takes are thrown away.
+
+**A set, not a render.** Lamps have a temperature and a size, lenses have an f-number, air has mist in it, wet ground doubles every light. The objects are scans of real ones from [Poly Haven](https://polyhaven.com), free for any use. The set continues where it stopped if you close the laptop.
+
+**Sound is composed, not downloaded.** A small synthesiser writes the music and the effects from the same list of cues the picture uses. Say a hit belongs to the reveal, and it lands on that frame.
+
+**It checks itself.** Contact sheets, both sides of every cut, a phone view with the app's buttons over it, a picture of the sound, and a gate that measures contrast, reading time, safe areas, flashing and loudness.
+
+**The knowledge is written down.** Twenty short guides, from [story](skills/opus-cinema/references/story.md) and [staging](skills/opus-cinema/references/draft.md) to [light](skills/opus-cinema/references/lighting.md), [editing](skills/opus-cinema/references/editing.md) and [how great filmmakers decide](skills/opus-cinema/references/masters.md). They are plain text, and useful without the skill too.
+
+Both films come with their complete source: [`the-call`](skills/opus-cinema/films/the-call) and [`keeper`](skills/opus-cinema/films/keeper).
+
+## What it costs
+
+The skill is free. The set, the drafts, the sound, the edit and the grade run on your computer. Your normal Claude usage applies.
+
+The AI camera is the one thing that costs money, and it goes to the video service, not to us. In December 2026 a 5-second shot at 720p, draft included, was $0.80 with Muse Video 2, $0.94 with Kling 4 and about $2.80 with Seedance 2.5. Two takes of all 18 seconds of _The Keeper_ would be about $5.80. Claude reads today's prices from the model's own page, tells you the total and waits for your yes. If it can't be sure of a price, it says so and orders nothing. You can use a [fal.ai](https://fal.ai) key, a video connector in Claude, or the website you already pay for.
+
+## Drawn films
+
+Not everything should look filmed. There are also <!--N-->22 drawn styles, made of code from the first to the last frame: type, paper, pixels, ink, liquid metal, clay. Each is a small finished film to start from. [Watch them](https://danishfareed.github.io/opus-cinema/#drawn).
+
+<details>
+<summary>See all of them</summary>
 
 <!--GRID-->
 <table>
@@ -108,55 +160,38 @@ Every one of these is made of code. No stock footage, no image or video generato
 </table>
 <!--/GRID-->
 
-## How it works
+</details>
 
-**A camera instead of a canvas.** Every frame of a 3D film is the average of many exposures taken across an open shutter and a real aperture, under softboxes with a size, a direction and a colour temperature. That gives true motion blur, true depth of field and soft shadows. Glass and liquid can be path traced.
+<a href="https://danishfareed.github.io/opus-cinema/#flour"><img src="docs/bakery.jpg" width="100%" alt="Six frames of the bakery film: loaves form a 6, shadows of hands take them, the counter turns, and the empty prints form a 9"></a>
 
-**A film is a function of time.** Any frame can be drawn at any moment, in any order. So the renderer runs several browsers at once, a single shot can be redone without the rest, and sound can never slip against the picture.
-
-**Sound is composed, not downloaded.** A small synthesiser writes the music and the effects from the same list of cues the picture uses. Say a hit belongs to the reveal, and it lands on that frame. The voice, if there is one, is spoken on your machine.
-
-**Claude can see and hear its work.** Contact sheets, frame strips, both sides of every cut, a phone view with the app's buttons drawn over it, a picture of the sound. A gate measures what eyes miss: contrast, reading time, safe areas, flashing, loudness, frames that don't repeat.
-
-**The knowledge is written down.** Seventeen short guides cover directing, cinematography, light, editing, motion, type, colour, sound, realism, short-form, formats, how great filmmakers decide, the user's footage, generated footage and self-review. They are [plain text](skills/opus-cinema/references), and useful without the skill too.
+A Claude that had never seen this project got the skill, the first sentence above and about two hours. It noticed that a 6 turned half way round is a 9, baked eleven loaves in code, and wrote a tune with one note per loaf. When a loaf is sold, its note goes missing. [Watch it](https://danishfareed.github.io/opus-cinema/#flour).
 
 ## Compared with others
 
-[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) is the best-known skill of this kind, and it set the bar. It has many more ready styles (99 when this was written) and a beautiful gallery. If you want to browse and pick, start there.
+[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) is the best-known video skill for Claude, and it set the bar for films drawn in code. It has 99 ready styles and a beautiful gallery. For designed motion graphics, start there.
 
-Opus Cinema puts its effort elsewhere:
+Opus Cinema is for films that should look filmed: people, places and stories, with a director's control over framing and timing, and no payment without a yes. If something here is wrong or out of date, please open an issue.
 
-| | Opus Cinema | Lemo-Opuscar |
-|---|---|---|
-| Starts from | your subject; styles are optional | a style you choose |
-| Default frame | 9:16, with safe areas, hooks and loops built in | 16:9, others on request |
-| Your own footage | cuts, reframes, captions, grades | not its purpose |
-| Depth of field, motion blur | sampled in the camera, optional path tracing | varies by style |
-| To install | Node.js | Node.js, Python and ffmpeg |
-| Guides and docs | MIT | CC BY-NC 4.0 |
-| Ready styles | <!--N-->22 | 99 |
+## What it can't do yet
 
-This table was checked in December 2026. If something in it is wrong or out of date, please open an issue.
-
-## What it can't do
-
-- **Invent convincing people.** Code draws objects, places, letters and light well, and faces badly. For people it uses your footage or, if you ask and pay with your own [fal.ai](https://fal.ai) key, generated clips. It never spends anything without asking. That route is tested against a stand-in server only, so treat it as new.
-- **Work instantly.** A type or shader film takes minutes to render. Path-traced glass can take an hour or more.
+- **Promise you the AI camera's result.** The route is tested up to the moment of payment: live prices, a stand-in server, invented takes. No paid film has been made with it yet, so there is none in the gallery. The first one will go there, good or bad.
+- **Film people for free.** On the set, people are shadows, silhouettes and hands out of focus. Faces need the AI camera or your own footage.
+- **Work instantly.** A draft takes a few minutes. _The Call_ took an hour and a half on a MacBook with an M4 Pro that was busy with other work.
 - **Match a recording studio.** The built-in music is simple and clean. For more, bring a track you have the rights to, and it cuts to the beat.
 - **Know what's true.** It's told never to invent facts or reviews, but check claims before you publish them.
 
-## Privacy and cost
+## Privacy
 
-Everything runs locally. The network is used to download the tools, fonts from [Fontsource](https://fontsource.org) and the voice models, and for generated footage if you ask for it. Nothing you make is uploaded. The only cost is your normal Claude usage.
+Everything runs locally unless you use the AI camera. Then the draft, the brief and the pictures of the cast go to the service you chose, without their real file names. The network is also used to download the tools, scanned objects from Poly Haven, fonts from [Fontsource](https://fontsource.org) and the voice models.
 
 A film is a small program. Opening someone else's film folder with `oc` runs its code on your computer, so look through it first, as you would with any script.
 
 ## Contributing
 
-New styles are very welcome, and so are bug reports with a film attached. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Films that went wrong, new stories, new sets and corrections are all welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-[MIT](LICENSE), for the code, the guides and the films. Fonts keep their own open licences ([list](skills/opus-cinema/FONTS.md)), and so do the tools it downloads ([list](THIRD_PARTY.md)). The brands and products in the films are invented.
+[MIT](LICENSE), for the code, the guides and the films. Fonts keep their own open licences ([list](skills/opus-cinema/FONTS.md)), and so do the tools it downloads ([list](THIRD_PARTY.md)). The brands, products and people in the films are invented.
 
 Not affiliated with Anthropic.

@@ -260,4 +260,9 @@ Buses `music drums fx voice bed`, or any name you like; `bus(name, { gain, space
 | `oc render <film> --shot hook` | one shot, or `--from 2 --to 4` |
 | `oc render <film> --alpha` | transparent ProRes 4444 `.mov`, to lay over other video |
 
+| `oc audience <film>` | the film as plain numbered pictures, for a fresh agent that knows nothing: does the story arrive? |
+| `oc draft <film>` | `draft.py` → the moving plan for the AI camera (`draft.md`). `--at 1.2,4` for single pictures |
+| `oc dailies <film>`, `oc pick <film> <shot> <take>` | compare takes with their draft, choose one (`takes.md`) |
+| `oc props <word>`, `oc props get <film>`, `oc shoot <film>` | dress and film the set (`set.md`) |
+
 Open the images they write with the Read tool. You cannot judge a film from its code.

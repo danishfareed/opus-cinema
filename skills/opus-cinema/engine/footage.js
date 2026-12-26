@@ -36,7 +36,12 @@ export function cover(ctx, im, w, h, { focus = [0.5, 0.5], zoom = 1, roll = 0, f
  * await c.draw(ctx, w, h, sourceTime, { focus: [[0,[.5,.4]],[2,[.6,.4]]], zoom, roll })
  */
 export async function clip(dir) {
-  const meta = await (await fetch(`${dir}/clip.json`)).json(),
+  const found = await fetch(`${dir}/clip.json`);
+  if (!found.ok)
+    throw Error(
+      `No clip in ${dir} yet. Film it: oc draft (AI shots), oc shoot (the set), or oc clip <video> --name ${dir.split('/').pop()}`,
+    );
+  const meta = await found.json(),
     cache = new Map();
   const at = async (t) => {
     const n = clamp(Math.floor(t * meta.fps + 1e-4), 0, meta.frames - 1);

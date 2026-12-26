@@ -1,5 +1,6 @@
 // Claude cannot watch a video or hear a mix. These turn time into pictures it can read.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { openFilm, launch, defaultTabs, codecOf } from './stage.mjs';
 import { develop } from './render.mjs';
@@ -223,6 +224,49 @@ export async function sheet(arg, { n, out, width = 1800, scale = 0.4 } = {}) {
       { width },
     );
     return { file, shots: shots.length };
+  } finally {
+    await src.close();
+  }
+}
+export const QUESTIONS = [
+  'Tell me what happens, from the first picture to the last, in three or four sentences.',
+  'Who or what is it about, and what do they want? Which picture tells you?',
+  'Is there a moment where things turn? Give its number and what is decided or changed there.',
+  'What is different in the last picture from the first?',
+  'What did you not understand?',
+  'At which number would you have stopped watching, if at any?',
+];
+/** The film for somebody who knows nothing: pictures and numbers, no names, times or notes, in a folder that says nothing. */
+export async function audience(arg, { n, width = 1800 } = {}) {
+  const src = await source(arg, { scale: 0.4, tabs: Math.min(4, defaultTabs()) });
+  try {
+    const { meta } = src,
+      shots = await shotsOf(src),
+      most = +(n ?? 21),
+      each = Math.max(1, Math.min(5, Math.floor(most / shots.length))),
+      T = shots
+        .flatMap((s) => {
+          const k = Math.max(1, Math.min(each, Math.ceil((s.end - s.start) / 0.7)));
+          return Array.from(
+            { length: k },
+            (_, i) => s.start + (s.end - s.start) * (k === 1 ? 0.6 : 0.06 + (0.88 * i) / (k - 1)),
+          );
+        })
+        .filter(
+          (_, i, all) =>
+            all.length <= most || Math.floor((i * most) / all.length) !== Math.floor(((i - 1) * most) / all.length),
+        ),
+      pngs = await src.many(T),
+      cols = Math.min(T.length, meta.height > meta.width ? 7 : 4),
+      tw = Math.floor((width - 14 * (cols + 1)) / cols),
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures-')),
+      file = path.join(dir, 'film.png');
+    await snap(
+      `<div style="display:flex;flex-wrap:wrap;gap:14px;padding:14px">${pngs.map((p, i) => `<div style="width:${tw}px"><img src="${uri(p)}" width="${tw}"><div style="padding:3px 0;color:#9a9aa4">${i + 1}</div></div>`).join('')}</div>`,
+      file,
+      { width },
+    );
+    return { file, pictures: T.length };
   } finally {
     await src.close();
   }

@@ -1,15 +1,7 @@
 // The film contract. A film is a pure function of time: seek(T) must draw the same frame every time,
 // in any order, because the renderer asks several browser tabs for frames out of sequence.
-import { clamp, layout } from './motion.js';
+import { clamp, layout, SIZES } from './motion.js';
 export * from './motion.js';
-
-export const SIZES = {
-  '9:16': [1080, 1920],
-  '16:9': [1920, 1080],
-  '1:1': [1080, 1080],
-  '4:5': [1080, 1350],
-  '2.39:1': [1920, 804],
-};
 
 // Working margins (px on a 1080-wide vertical canvas) that clear the buttons, captions and tab bars of
 // TikTok, Reels and Shorts together. They are deliberately conservative, not an official spec.

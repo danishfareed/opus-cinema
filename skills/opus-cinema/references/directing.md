@@ -1,6 +1,6 @@
 # Directing: from one line to a film
 
-Read this first on every job. It turns "make me a reel about X" into something worth making.
+`story.md` comes first: who wants what, and what changes. This file turns that into a plan with pictures.
 
 ## 1. Find the film inside the request
 
@@ -45,6 +45,7 @@ Pick by what the viewer needs, not by habit.
 Keep it on one page, in `TREATMENT.md` in the film folder. It is what you check the result against.
 
 ```
+STORY     WHO, WANTS, BUT, SO, NOW: five short lines (story.md)
 LOGLINE   one sentence: subject, turn, feeling
 VIEWER    who, where, sound on or off, what they do next
 THESIS    the visual idea in one sentence ("everything is lit by the phone")
@@ -56,10 +57,10 @@ SHOTS     the table below
 RISK      the thing most likely to look bad, and what you will do about it
 ```
 
-The shot table is the film. Fill every column; an empty "why" means cut the shot.
+The shot table is the film. Fill every column; if "before → after" is empty, nothing changes in that shot: cut it.
 
-| # | id | dur | size / angle / lens | camera | what happens | light | sound | why it exists |
-|---|----|-----|--------------------|--------|--------------|-------|-------|----------------|
+| # | id | dur | filmed by (AI, set, footage, code) | size / angle / lens | camera move | what happens | before → after | light | sound |
+|---|----|-----|------------------------------------|--------------------|-------------|--------------|----------------|-------|-------|
 
 Then put the durations in `timeline.js`. From here on, time lives there and nowhere else.
 

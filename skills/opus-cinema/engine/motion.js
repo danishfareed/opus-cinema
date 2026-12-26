@@ -226,6 +226,14 @@ export function kelvin(K) {
 }
 
 // ---------------------------------------------------------------- time
+export const SIZES = {
+  '9:16': [1080, 1920],
+  '16:9': [1920, 1080],
+  '1:1': [1080, 1080],
+  '4:5': [1080, 1350],
+  '2.39:1': [1920, 804],
+};
+
 /** Lay shots end to end. `overlap` starts a shot that many seconds before the previous one ends; `at` pins it. */
 export function layout(shots) {
   let clock = 0;

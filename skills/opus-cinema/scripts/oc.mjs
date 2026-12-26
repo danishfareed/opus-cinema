@@ -20,6 +20,7 @@ for (let i = 0; i < rest.length; i++) {
     'alpha',
     'mute',
     'voice-tools',
+    'camera',
     'stabilise',
     'json',
     'italic',
@@ -32,7 +33,7 @@ for (let i = 0; i < rest.length; i++) {
   O[m[1]] = m[2] ?? (flag || rest[i + 1] === undefined || /^--/.test(rest[i + 1]) ? true : rest[++i]);
 }
 const FLAGS =
-  'alpha axes crf draft force fps from gap help italic json keep-fillers kind language look lufs model mute n name out port quiet samples scale shot size speed stabilise style subset tabs tile to voice voice-tools weights'.split(
+  'alpha at axes camera crf draft film force fps from gap help italic json keep-fillers kind language look lufs model mute n name out port quiet res samples scale shot size speed stabilise style subset tabs tile to voice voice-tools weights'.split(
     ' ',
   );
 if (O.tabs) process.env.OC_TABS = O.tabs;
@@ -61,25 +62,31 @@ const styles = () =>
         method: get('method'),
       };
     });
+const list = (d) =>
+  fs.existsSync(path.join(SKILL, d)) ? fs.readdirSync(path.join(SKILL, d)).filter((f) => !f.startsWith('.')) : [];
 const HELP = `oc: the Opus Cinema studio
 
- start    setup [--voice]                 install the toolchain once (${rel(HOME)})
+ start    setup [--camera] [--voice]      install the toolchain once (${rel(HOME)}); --camera adds the film camera, Blender
           doctor                          what works on this machine
           styles [word]                   ready styles and what each is for
-          new <folder> --style S | --kind K [--size 9:16]   K: ${
-            fs.existsSync(path.join(SKILL, 'starters'))
-              ? fs
-                  .readdirSync(path.join(SKILL, 'starters'))
-                  .filter((f) => !f.startsWith('.'))
-                  .join(' ')
-              : ''
-          }
+          new <folder> --kind K [--size 9:16]    an empty stage: ${list('starters').join(' ')}
+          new <folder> --film F | --style S      a finished film to learn from: ${list('films').join(' ')}, or a drawn style
           preview <film>                  play it in a browser
+ set      props <word...>                 real scanned things, surfaces (tex) and skies (hdri) for the set, free to use
+          props get <film> [id...] [--res 2k]    fetch them into assets/props; without names: all that stage.py asks for
+          shoot <film> [--shot id] [--draft] [--scale 1] [--samples 64]   film stage.py with Blender → assets/clips/<shot>
+          shoot <film> --at 1.2,4           single pictures of the set → out/set-<shot>-<t>.png
+ AI shots  draft <film> [--shot id]        draft.py → assets/drafts/<shot>.mp4, the moving plan a video model follows
+          draft <film> --at 1.2,4           single pictures of the draft → out/draft-<shot>-<t>.jpg
+          (filming it costs money, so that has its own command: node "${path.join(SKILL, 'scripts', 'generate.mjs')}")
+          dailies <film> [--shot id]      every take under the draft it should follow → out/dailies-<shot>.png
+          pick <film> <shot> <take>       the chosen take becomes the clip that the film plays
  look     still <film> <t...> [--scale 0.5] [--tile]   finished frames at those seconds; --tile puts them on one picture
           sheet <film|video> [--n 20]     contact sheet with movement and brightness curves
           strip <film|video> <from> <to>  consecutive frames of one moment → out/strip-<from>-<to>.png
           cuts <film|video>               both sides of every cut
           phone <film|video> [t...]       at thumb size, under feed controls
+          audience <film|video>           the film as plain pictures, for somebody who knows nothing: does the story arrive?
           check <film|video>              measured problems, with times
  sound    voice <script.txt> [--voice am_michael] [--speed 1] [--gap 0.28]
           sound <film>                    score.js → audio/mix.wav, plus a picture of it
@@ -90,7 +97,6 @@ const HELP = `oc: the Opus Cinema studio
           tighten <words.json> [--gap 0.32] [--keep-fillers] [--out edit.json]
           study <reference.mp4>           rhythm, palette and loudness of a video you admire
           font "<family>" [film] [--weights 400,700] [--subset latin] [--italic] [--axes]
-          (AI footage costs money, so it has its own command: node "${path.join(SKILL, 'scripts', 'generate.mjs')}")
  finish   render <film> [--draft] [--shot id] [--from s --to s] [--alpha] [--mute] [--scale 2] [--samples 1]
                                           [--tabs 2] browsers at once   [--crf 17] quality: lower is bigger, and lifts the 30 Mbit/s limit
                                           [--fps n] [--lufs -14] [--look name] [--out file]   a draft is half size, at most 24 fps
@@ -120,6 +126,10 @@ const run = {
         v.length ? `installed ${v.join(', ')}` : 'voice tools already installed',
         '(the voice and listening models, about 170 MB, download on first use)',
       );
+    }
+    if (O.camera) {
+      const { installBlender, VERSION } = await import('./lib/blender.mjs');
+      say((await installBlender(say)) ? `installed Blender ${VERSION}` : 'film camera already installed');
     }
     const { launch } = await import('./lib/stage.mjs');
     try {
@@ -180,6 +190,8 @@ const run = {
         row(false, 'browser', e.message);
       }
     }
+    const { blenderPath } = await import('./lib/blender.mjs');
+    row(blenderPath() ? true : null, 'film camera', blenderPath() ?? 'for real-looking films: oc setup --camera');
     row(
       has('kokoro-js', VOICE) || null,
       'voice',
@@ -207,18 +219,16 @@ const run = {
       );
   },
   async new() {
-    need(1, 'new <folder> --style <name> | --kind type');
+    need(1, 'new <folder> --kind <kind> | --film <name> | --style <name>');
     const dir = path.resolve(A[0]),
-      pick = O.style ?? O.kind ?? 'type',
-      home = path.join(SKILL, O.style ? 'styles' : 'starters'),
-      from = path.join(home, pick);
+      [shelf, pick, what] = O.film
+        ? ['films', O.film, 'film']
+        : O.style
+          ? ['styles', O.style, 'style']
+          : ['starters', O.kind ?? 'cinema', 'starter'],
+      from = path.join(SKILL, shelf, String(pick));
     if (!/^[\w-]+$/.test(pick) || !fs.existsSync(from))
-      throw new Hint(
-        `No ${O.style ? 'style' : 'starter'} "${pick}". Have: ${fs
-          .readdirSync(home)
-          .filter((f) => !f.startsWith('.'))
-          .join(', ')}`,
-      );
+      throw new Hint(`No ${what} "${pick}". Have: ${list(shelf).join(', ')}`);
     if (fs.existsSync(dir) && fs.readdirSync(dir).length && !O.force) throw new Hint(`${rel(dir)} is not empty`);
     fs.cpSync(from, dir, { recursive: true });
     const tl = path.join(dir, 'timeline.js');
@@ -231,6 +241,70 @@ const run = {
         .filter((f) => !f.startsWith('.'))
         .join(', ')}`,
     );
+  },
+  async props() {
+    const { search, fetchProps, askedFor } = await import('./lib/props.mjs');
+    if (A[0] === 'get') {
+      need(2, 'props get <film> [id...] [--res 2k]');
+      const dir = path.resolve(A[1]),
+        want = A.length > 2 ? A.slice(2) : askedFor(dir);
+      if (!want.length) return say('every prop that stage.py asks for is here');
+      const got = await fetchProps(dir, want, { res: O.res ?? '2k' });
+      for (const g of got)
+        say(
+          `${rel(g.dir)}  ${(g.bytes / 1e6).toFixed(1)} MB${g.size ? `  ${g.size.join(' × ')} m` : ''}  by ${g.by.join(', ')}`,
+        );
+      return;
+    }
+    need(1, 'props <word...> [--kind model|tex|hdri]');
+    const all = await search(A, O.kind),
+      n = +(O.n ?? 30);
+    if (!all.length) say(`Nothing called "${A.join(' ')}". Try one plain word: chair, brick, night, bottle`);
+    for (const a of all.slice(0, n))
+      say(
+        `${a.kind.padEnd(6)} ${a.id.padEnd(36)} ${a.size ? `${a.size.join(' × ')} m` : a.words.slice(0, 6).join(', ')}`,
+      );
+    if (all.length > n) say(`… and ${all.length - n} more (--n ${all.length})`);
+  },
+  async shoot() {
+    const { shoot } = await import('./lib/shoot.mjs'),
+      r = await shoot(film(), {
+        shot: O.shot,
+        at: O.at === undefined ? undefined : String(O.at).split(',').map(Number),
+        draft: !!O.draft,
+        scale: O.scale,
+        samples: O.samples,
+        log: (m) => console.error(`  ${m}`),
+      });
+    for (const f of r.stills ?? []) say(rel(f));
+    for (const c of r.clips ?? []) say(`${rel(c.dir)}  ${c.width}×${c.height}  ${c.frames} frames  ${c.duration}s`);
+  },
+  async draft() {
+    const { draft } = await import('./lib/shoot.mjs'),
+      r = await draft(film(), {
+        shot: O.shot,
+        at: O.at === undefined ? undefined : String(O.at).split(',').map(Number),
+        log: (m) => console.error(`  ${m}`),
+      });
+    for (const f of r.stills ?? []) say(rel(f));
+    for (const d of r.drafts ?? []) say(`${rel(d.file)}  ${d.seconds}s  ${d.shots.join(', ')}`);
+  },
+  async dailies() {
+    const { dailies } = await import('./lib/dailies.mjs'),
+      r = await dailies(film(), { shot: O.shot, ...(O.n && { n: +O.n }) });
+    for (const x of r)
+      say(
+        `${rel(x.file)}  ${x.seconds}s${x.score === undefined ? '' : `  follows the draft ${x.score}${x.late ? ` (${x.late > 0 ? '+' : ''}${x.late} s)` : ''}`}${x.extra.length ? `  extra cut at ${x.extra.join(', ')}` : ''}${x.gone.length ? `  missing cut at ${x.gone.join(', ')}` : ''}`,
+      );
+    for (const f of new Set(r.map((x) => x.sheet))) say(rel(f));
+  },
+  async pick() {
+    need(3, 'pick <film> <shot> <take>');
+    const { pick } = await import('./lib/dailies.mjs');
+    for (const c of await pick(A[0], A[1], A[2]))
+      say(
+        `${rel(c.dir)}  ${c.width}×${c.height}  ${c.frames} frames  from ${c.from.toFixed(2)}s${Math.abs(c.slow - 1) > 0.005 ? `  (${c.slow > 1 ? 'slowed' : 'sped up'} ${Math.abs((c.slow - 1) * 100).toFixed(0)}%)` : ''}`,
+      );
   },
   async preview() {
     const { serve } = await import('./lib/stage.mjs'),
@@ -290,6 +364,13 @@ const run = {
     const e = await import('./lib/eyes.mjs'),
       r = await e.phone(film(), A.slice(1).map(Number), { out: O.out });
     say(rel(r.file));
+  },
+  async audience() {
+    const { audience, QUESTIONS } = await import('./lib/eyes.mjs'),
+      r = await audience(film(), { n: O.n });
+    say(
+      `Give exactly this to a fresh agent, or to a person. No title, no hint, nothing about the film:\n\nLook at the picture ${r.file}. It shows ${r.pictures} numbered moments of a short film, in order. The film may be an unfinished 3D draft with simple coloured figures: judge the story, not the look. Read no other file. Answer from the pictures alone, honestly, and say so when you are guessing.\n${QUESTIONS.map((q, i) => `${i + 1}. ${q}`).join('\n')}\n\nThen compare the answers with the five lines of the story (references/story.md).`,
+    );
   },
   async check() {
     const { check } = await import('./lib/check.mjs'),
@@ -426,7 +507,9 @@ const run = {
   },
   async render() {
     const { render } = await import('./lib/render.mjs'),
+      { standIns } = await import('./lib/media.mjs'),
       r = await render(film(), { ...O, shot: O.shot });
+    if (!O.draft) for (const c of standIns(path.resolve(film()))) say(`NOT FINISHED: shot "${c.id}" ${c.note}`);
     say(
       `${rel(r.file)}  ${r.video.width}×${r.video.height}  ${r.video.fps}fps  ${r.duration.toFixed(2)}s  ${(r.size / 1e6).toFixed(1)} MB  ${r.audio ? 'sound' : 'silent'}  (${r.frames} frames in ${r.seconds.toFixed(0)}s, ${r.tabs} tabs)`,
     );

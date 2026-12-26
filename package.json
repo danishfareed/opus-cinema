@@ -1,8 +1,8 @@
 {
   "name": "opus-cinema",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "A Claude skill that directs, lights, animates, scores and renders finished videos.",
+  "description": "A film studio for Claude: story, 3D staging, AI and photoreal cameras, edit, grade and score.",
   "type": "module",
   "license": "MIT",
   "repository": "github:danishfareed/opus-cinema",

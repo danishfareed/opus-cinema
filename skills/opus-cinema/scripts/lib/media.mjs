@@ -283,3 +283,18 @@ export async function font(family, dir, { weights, subset = 'latin', italic = fa
   fs.writeFileSync(cf, [...old, ...css].join('\n') + '\n');
   return { family: m.family, files, licence: m.license, css: 'fonts/fonts.css' };
 }
+
+/** Clips that only stand in for something: a rough draft, or a set filmed small. A finished film has none. */
+export function standIns(dir) {
+  const home = path.join(dir, 'assets', 'clips');
+  if (!fs.existsSync(home)) return [];
+  return fs.readdirSync(home).flatMap((n) => {
+    const f = path.join(home, n, 'clip.json'),
+      c = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {};
+    if (c.source === 'draft.py')
+      return [{ id: n, note: 'is still the rough draft: film it and pick a take, or give it to the set' }];
+    if (c.source === 'stage.py' && c.draft)
+      return [{ id: n, note: 'was filmed small, for a look: oc shoot without --draft' }];
+    return [];
+  });
+}
