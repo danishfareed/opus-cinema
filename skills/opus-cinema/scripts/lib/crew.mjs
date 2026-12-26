@@ -156,7 +156,7 @@ export function writeBriefs(orders) {
     fs.mkdirSync(o.takes, { recursive: true });
     const f = path.join(o.takes, 'brief.md'),
       home = path.resolve(o.takes, '..', '..', '..'),
-      rel = (p) => path.relative(home, p);
+      rel = (p) => path.relative(home, p).replaceAll('\\', '/');
     fs.writeFileSync(
       f,
       `# ${o.id}: ${o.seconds} s, ${o.input.aspect_ratio ?? ''}\n\nAttach, in this order: ${[rel(o.draft) + ' (the video)', ...o.pictures].join(', ')}\n\nSave what comes back as ${rel(o.takes)}/take-1.mp4, take-2.mp4 …\n\n---\n\n${o.input.prompt}\n`,
