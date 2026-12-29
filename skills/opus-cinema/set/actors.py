@@ -14,6 +14,7 @@ Places are (x, y) on the floor in metres, points are (x, y, z), moments are film
 """
 from bisect import bisect_right
 
+import numpy as np
 from mathutils import Matrix, Quaternion
 
 from cine import *
@@ -75,6 +76,34 @@ def between(o, a, b, front=None):
     x = x.normalized() if x.length > 1e-3 else z.orthogonal().normalized()
     R = Matrix((x, z.cross(x), z)).transposed().to_4x4()
     return Matrix.Translation(a) @ R @ Matrix.Diagonal((1, 1, L, 1))
+
+
+def _melt(name, parts, voxel, smooth):
+    """One continuous shape out of many: limbs grow together at the joints, the way a sleeve hides an elbow. Returns the
+    function that does it again when the parts have moved"""
+    V, F, n = [], [], 0
+    for o in parts:
+        o.hide_render = True
+        co = np.empty(len(o.data.vertices) * 3, np.float32)
+        o.data.vertices.foreach_get('co', co)
+        V.append(np.c_[co.reshape(-1, 3), np.ones(len(co) // 3, np.float32)])
+        F += [[i + n for i in f.vertices] for f in o.data.polygons]
+        n += len(V[-1])
+    me = D.meshes.new(name)
+    me.from_pydata(np.concatenate(V)[:, :3].tolist(), [], F)
+    me.materials.append(parts[0].data.materials[0])
+    whole = put(D.objects.new(name, me))
+    grow = whole.modifiers.new('grow', 'REMESH')
+    grow.mode, grow.voxel_size, grow.use_smooth_shade = 'VOXEL', voxel, True
+    soft = whole.modifiers.new('soft', 'SMOOTH')
+    soft.factor, soft.iterations = 0.5, smooth
+
+    def melt():
+        at = np.concatenate([v @ np.array(o.matrix_world, np.float32).T for v, o in zip(V, parts)])[:, :3]
+        me.vertices.foreach_set('co', at.ravel())
+        me.update()
+
+    return melt
 
 
 def _elbow(a, c, l1, l2, pole):
@@ -263,7 +292,7 @@ class Actor:
         self.way = Way(path if isinstance(path, list) else [(0, path)])
         self.floor = floor if callable(floor) else lambda x, y: floor
         self.K = {}
-        self.parts, self.carrier = {}, None
+        self.parts, self.carrier, self.one = {}, None, []
         live(self._film)
 
     def face(self, keys):
@@ -319,9 +348,39 @@ class Actor:
             M = {k: C @ m for k, m in M.items()}
         for k, m in M.items():
             self.parts[k].matrix_world = m
+        for melt in self.one:
+            melt()
 
 
 # ---------------------------------------------------------------- people
+
+
+# a head on film, in heights of the person: size (wide, deep, high), and where it sits (forwards, up) from the middle
+PROFILE = {
+    'skull': ((0.088, 0.108, 0.1), (0, 0.014)),
+    'cheeks': ((0.07, 0.078, 0.084), (0.014, -0.024)),
+    'brow': ((0.058, 0.02, 0.016), (0.043, 0.014)),
+    'bridge': ((0.012, 0.018, 0.03), (0.049, 0.0)),
+    'tip': ((0.017, 0.018, 0.013), (0.056, -0.011)),
+    'lips': ((0.03, 0.014, 0.018), (0.048, -0.031)),
+    'chin': ((0.03, 0.022, 0.02), (0.042, -0.053)),
+}
+
+
+def _hand(H, material, side):
+    """A palm, four fingers and a thumb, a little apart. Its length is 1, as with every limb"""
+    k, bones = 0.0052 * H, [((0, 0), 0.02 * H, 0.0, 0.56, 0.5)]
+    bones += [((x * 0.0145 * H, 0), k, 0.4, end, 1) for x, end in ((-1, 0.9), (-0.35, 1.0), (0.35, 0.97), (1, 0.82))]
+    bones.append(((side * 0.024 * H, 0.006 * H), k * 1.1, 0.12, 0.58, 1))
+    me, V, F = D.meshes.new('hand'), [], []
+    for (x, y), r, a, b, thin in bones:
+        o = _loft('bone', [(a, r * 0.6, r * 0.6 * thin), (a + 0.05, r, r * thin), (b - 0.05, r * 0.9, r * 0.9 * thin), (b, r * 0.5, r * 0.5 * thin)], material)
+        F += [[i + len(V) for i in f.vertices] for f in o.data.polygons]
+        V += [(v.co.x + x, v.co.y + y, v.co.z) for v in o.data.vertices]
+        D.objects.remove(o)
+    me.from_pydata(V, [], F)
+    me.materials.append(material)
+    return put(D.objects.new('hand', me))
 
 
 class Person(Actor):
@@ -349,6 +408,9 @@ class Person(Actor):
         if 'long hair' in wear:
             P['tail'] = limb('hair', 0.048 * H, 0.03 * H, dark, 0.5)
             P['hair'] = ball('hair', (0.102 * H, 0.112 * H, 0.105 * H), dark)
+        if 'bun' in wear:
+            P['bun'] = ball('bun', (0.044 * H, 0.038 * H, 0.042 * H), dark)
+            P['hair'] = ball('hair', (0.096 * H, 0.108 * H, 0.106 * H), dark)
         if 'hat' in wear:
             P['brim'], P['crown'] = limb('brim', 0.11 * H, 0.11 * H, c), limb('crown', 0.056 * H, 0.05 * H, c)
         if 'coat' in wear or 'dress' in wear:
@@ -357,6 +419,21 @@ class Person(Actor):
             P['pack'] = limb('pack', 0.085 * H, 0.08 * H, flat(tuple(v * 0.4 for v in color) if isinstance(color, tuple) else color, 'pack'), 0.75)
         if 'cape' in wear:
             P['cape'] = limb('cape', 0.1 * H, 0.2 * H, c, 0.12)
+        if isinstance(color, bpy.types.Material):  # on film: no painted face, and no gaps between the limbs
+            for k in ('eyes', 'jaw', 'nose', 'head', 'handL', 'handR'):
+                D.objects.remove(P.pop(k))
+            for k, (dims, _) in PROFILE.items():
+                P[k] = ball(k, [v * H for v in dims], s)
+            P['handL'], P['handR'] = _hand(H, s, -1), _hand(H, s, 1)
+            limbs = [k + side for side in 'LR' for k in ('arm', 'fore', 'thigh', 'shin')]
+            self.one = [
+                _melt(name, [P[k] for k in ('hips', 'belly', 'chest', 'shoulders', 'coat', *limbs) if k in P], 0.0075 * H, 9),
+                _melt(name + ' head', [P[k] for k in ('neck', *PROFILE)], 0.0026 * H, 5),
+                _melt(name + ' hands', [P['handL'], P['handR']], 0.002 * H, 3),
+            ]
+            hair = [P[k] for k in ('hair', 'bun') if k in P]
+            if hair:
+                self.one.append(_melt(name + ' hair', hair, 0.003 * H, 2))
 
     def hand(self, side, keys):
         """[(moment, point or None)] for 'left' or 'right': what it reaches for. None: hangs and swings"""
@@ -463,6 +540,11 @@ class Person(Actor):
         open_ = 0 if talk is None else abs(sin(talk * 9.7)) * 0.012 * H
         jaw = skull + hf * 0.042 * H - hu * (0.036 * H + open_)
         out['jaw'] = between(None, jaw - hr * 0.012 * H, jaw + hr * 0.012 * H, hu)
+        if self.one:  # the painted face belongs to the rehearsal
+            for k in ('eyes', 'jaw', 'nose', 'head'):
+                del out[k]
+            for k, (_, (ahead, high)) in PROFILE.items():
+                out[k] = Matrix.Translation(skull + (hf * ahead + hu * high) * H) @ R
 
         # legs
         for k in 'LR':
@@ -514,7 +596,9 @@ class Person(Actor):
 
         # clothes
         if 'hair' in out or 'hair' in self.parts:
-            out['hair'] = Matrix.Translation(skull + hu * 0.02 * H - hf * 0.012 * H) @ R
+            out['hair'] = Matrix.Translation(skull + hu * 0.02 * H - hf * (0.013 if self.one else 0.012) * H) @ R
+        if 'bun' in self.parts:
+            out['bun'] = Matrix.Translation(skull - hf * 0.084 * H + hu * 0.022 * H) @ R
         if 'tail' in self.parts:
             out['tail'] = between(None, skull - hf * 0.045 * H, skull - hf * 0.062 * H - UP * 0.16 * H - f * 0.05 * H * go, hf)
         if 'brim' in self.parts:
@@ -532,7 +616,7 @@ class Person(Actor):
 
 def person(name, color, height=1.75, path=(0, 0), floor=0.0, wear=(), skin=SKIN):
     """path: a place, or [(moment, place), ...]. floor: a height, or a function (x, y) for stairs and hills.
-    wear: any of 'hair', 'long hair', 'hat', 'coat', 'dress', 'pack', 'cape'. They matter for the silhouette"""
+    wear: any of 'hair', 'long hair', 'bun', 'hat', 'coat', 'dress', 'pack', 'cape'. They matter for the silhouette"""
     return Person(name, color, height, path, floor, (wear,) if isinstance(wear, str) else wear, skin)
 
 

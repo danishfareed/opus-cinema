@@ -42,7 +42,7 @@ const lead = {
     film: 'A payphone rings on an empty street at night. Somebody has to answer it.',
     source: [`${repo}/v2.0.0/skills/opus-cinema/films/the-call`, 'The script, the set and the sound, in version 2.0'],
     text: `<p>Three shots, no words. Claude wrote the story, lit the street, filmed it with a virtual camera and made every sound, on a laptop.</p>
-    <p>It was made with version 2.0. The house fronts, the phone, the lamps and the car are free scans of real objects from Poly Haven. The studio no longer uses those: Claude builds everything itself now, and this street comes next.</p>
+    <p>It was made with version 2.0. The house fronts, the phone, the lamps and the car are free scans of real objects from Poly Haven. The studio no longer uses those. Claude builds everything itself now, and this street will be rebuilt that way.</p>
     <p class="dim">Turn the sound on. The end is something you hear.</p>`,
   },
   'the-other-cup': {

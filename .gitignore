@@ -7,3 +7,4 @@ mix.wav
 **/assets/clips/
 tools/trailer/films.json
 site/
+__pycache__/
