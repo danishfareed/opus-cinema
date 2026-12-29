@@ -17,7 +17,7 @@ from mathutils import Euler, Vector
 
 D = bpy.data
 LIVE = []
-DRAFT = False  # True while filming a rough draft for the AI camera
+DRAFT = False  # True during a rehearsal: quick pictures, for shapes and movement only
 
 
 def live(f):
@@ -52,7 +52,7 @@ def keys(T, points):
 
 
 def fresh(width, height, fps=30, samples=96, draft=False):
-    """An empty stage and the best renderer this machine has. draft: the quick one, for shapes and movement only"""
+    """An empty stage and the best renderer this machine has. draft: the quick one, for a rehearsal"""
     global DRAFT
     bpy.ops.wm.read_factory_settings(use_empty=True)
     LIVE.clear()
@@ -119,16 +119,16 @@ def pivot(name, at=(0, 0, 0), turn=(0, 0, 0), scale=1.0, parent=None):
     return e
 
 
-# ---------------------------------------------------------------- real things
+# ---------------------------------------------------------------- things
 
 _library = {}
 
 
-def pieces(folder):
-    """The meshes of a downloaded prop, off stage: {name: object}. For kits, where you choose the parts."""
-    if folder not in _library:
+def pieces(file):
+    """The meshes of the user's own 3D file (.glb or .gltf), off stage: {name: object}"""
+    if file not in _library:
         before = set(D.objects)
-        bpy.ops.import_scene.gltf(filepath=os.path.join(folder, os.path.basename(folder) + '.gltf'))
+        bpy.ops.import_scene.gltf(filepath=file)
         new = [o for o in D.objects if o not in before]
         bpy.context.view_layer.update()
         where, parts = {o: o.matrix_world.copy() for o in new}, {}
@@ -141,8 +141,8 @@ def pieces(folder):
         for o in new:
             for c in list(o.users_collection):
                 c.objects.unlink(o)
-        _library[folder] = parts
-    return _library[folder]
+        _library[file] = parts
+    return _library[file]
 
 
 def copy(o, parent, at=(0, 0, 0)):
@@ -153,10 +153,11 @@ def copy(o, parent, at=(0, 0, 0)):
     return n
 
 
-def prop(folder, at=(0, 0, 0), turn=0, scale=1.0, only=None, parent=None):
-    """Put a downloaded prop on the set. only: names of the parts to use, when a file holds several versions"""
-    e = pivot(os.path.basename(folder), at, turn, scale, parent)
-    for name, o in pieces(folder).items():
+def prop(file, at=(0, 0, 0), turn=0, scale=1.0, only=None, parent=None):
+    """The user's own object, for example their product: prop(f.file('assets', 'bottle.glb'), at=(0, 0, 0.8)).
+    only: names of the parts to use, when a file holds several versions"""
+    e = pivot(os.path.basename(file), at, turn, scale, parent)
+    for name, o in pieces(file).items():
         if only is None or name in only:
             copy(o, e, o.location)
     return e
@@ -253,6 +254,20 @@ class Nodes:
             self.set(n.inputs[i], v)
         return n.outputs[2]
 
+    def mix(self, k, a, b):
+        """From colour a to colour b"""
+        n = self.new('ShaderNodeMix', {'data_type': 'RGBA'})
+        for i, v in ((0, k), (6, a), (7, b)):
+            self.set(n.inputs[i], (*v, 1) if isinstance(v, tuple) and len(v) == 3 else v)
+        return n.outputs[2]
+
+    def noise(self, at, scale, detail=5.0, rough=0.55):
+        """Clouds between 0 and 1, `scale` of them in a metre"""
+        return self.new('ShaderNodeTexNoise', Vector=at, Scale=scale, Detail=detail, Roughness=rough).outputs[0]
+
+    def xyz(self, x=0.0, y=0.0, z=0.0):
+        return self.new('ShaderNodeCombineXYZ', X=x, Y=y, Z=z).outputs[0]
+
     def image(self, file, at, color=True):
         n = self.t.nodes.new('ShaderNodeTexImage')
         n.image = D.images.load(file, check_existing=True)
@@ -298,7 +313,7 @@ def glow(name, color, strength):
 
 
 def pane(m='pane', tint=(0.8, 0.85, 0.85), mirror=0.12):
-    """Window glass: light goes through, and the street is still reflected. Give it a material of a prop to replace it"""
+    """Window glass: light goes through, and the street is still reflected. It can also take the place of a material"""
     m = D.materials.new(m) if isinstance(m, str) else m
     m.use_nodes = True
     m.node_tree.nodes.clear()
@@ -312,53 +327,111 @@ def pane(m='pane', tint=(0.8, 0.85, 0.85), mirror=0.12):
     return m
 
 
-def _maps(folder):
-    find = {'color': ('diff', 'col'), 'rough': ('rough',), 'normal': ('nor_gl',), 'height': ('disp',)}
-    have = sorted(os.listdir(folder))
-    return {k: next((os.path.join(folder, f) for f in have if f.startswith(w)), None) for k, w in find.items()}
+SKINS = ('asphalt', 'concrete', 'paving', 'brick', 'plaster', 'wood', 'iron')
 
 
-def surface(folder, tile=2.0, tint=(1, 1, 1), rough=1.0, bump=0.7, turn=0.0):
-    """A scanned surface, in real metres: tile is how much wall or floor one picture covers"""
-    m = D.materials.new(os.path.basename(folder))
+def _skin(n, kind, seed):
+    """What a surface is made of, worked out at every point: (colour, roughness 0..1, height 0..1, depth in metres)"""
+    if kind not in SKINS:
+        raise SystemExit(f'No surface "{kind}". Have: {", ".join(SKINS)}')
+    place = n.new('ShaderNodeTexCoord')
+    P = n.vec('ADD', place.outputs['Object'], (seed * 3.7, seed * 5.3, seed * 1.9))
+    p, face = n.new('ShaderNodeSeparateXYZ', Vector=P).outputs, n.new('ShaderNodeSeparateXYZ', Vector=place.outputs['Normal']).outputs
+    # stones and boards lie flat on whatever they cover: u runs along it, v runs up a wall or away on a floor
+    flat = n.math('GREATER_THAN', n.math('ABSOLUTE', face[2]), 0.7)
+    side = n.math('GREATER_THAN', n.math('ABSOLUTE', face[0]), 0.7)
+    pick = lambda k, a, b: n.math('ADD', a, n.math('MULTIPLY', k, n.math('SUBTRACT', b, a)))
+    u, v = pick(n.math('MULTIPLY', side, n.math('SUBTRACT', 1.0, flat)), p[0], p[1]), pick(flat, p[2], p[1])
+    add, sub, mul = (lambda a, b, op=op: n.math(op, a, b) for op in ('ADD', 'SUBTRACT', 'MULTIPLY'))
+    clouds, grain = n.noise(P, 0.7), n.noise(P, 160, 3)
+
+    def cells(scale, at=P, feature='F1'):
+        c = n.new('ShaderNodeTexVoronoi', {'feature': feature}, Vector=at, Scale=scale)
+        return c.outputs['Distance'], None if feature != 'F1' else n.new('ShaderNodeSeparateColor', Color=c.outputs['Color']).outputs[0]
+
+    def cracks(scale, width):  # thin lines that wander: 1 in the crack
+        bent = n.vec('ADD', P, n.vec('SCALE', n.new('ShaderNodeTexNoise', Vector=P, Scale=2.3, Detail=6.0).outputs[1], 0.45))
+        return mul(n.ramp(cells(scale, bent, 'DISTANCE_TO_EDGE')[0], width, 0), n.ramp(n.noise(P, 0.5), 0.5, 0.62))
+
+    def laid(wide, high, gap, bond=0.5):
+        """Bricks, slabs or boards of a real size: (which one 0..1, 1 in the joint)"""
+        b = n.new('ShaderNodeTexBrick', {'offset': bond}, Vector=n.xyz(u, v), Scale=1.0, Mortar_Size=gap / 2, Mortar_Smooth=0.35, Brick_Width=wide, Row_Height=high)
+        n.set(b.inputs['Color1'], (0, 0, 0, 1))
+        n.set(b.inputs['Color2'], (1, 1, 1, 1))
+        n.set(b.inputs['Mortar'], (0.5, 0.5, 0.5, 1))
+        return n.new('ShaderNodeSeparateColor', Color=b.outputs[0]).outputs[0], b.outputs[1]
+
+    if kind == 'asphalt':
+        d, tone = cells(105)
+        stone, crack = n.ramp(d, 0.62, 0.2), cracks(0.45, 0.008)
+        c = n.mix(mul(stone, n.ramp(tone, 0.35, 1.0)), (0.021, 0.021, 0.023), (0.125, 0.12, 0.112))
+        c = n.times(c, n.mix(clouds, (0.6, 0.6, 0.62), (1.35, 1.33, 1.3)))
+        return n.mix(crack, c, (0.008, 0.008, 0.009)), sub(0.92, mul(stone, 0.2)), sub(mul(stone, 0.9), crack), 0.005
+    if kind == 'concrete':
+        d, tone = cells(38)
+        pore, crack = mul(n.ramp(d, 0.2, 0.08), n.ramp(tone, 0.72, 0.76)), cracks(0.35, 0.005)
+        c = n.mix(n.ramp(add(mul(clouds, 0.7), mul(n.noise(P, 6), 0.3)), 0.32, 0.68), (0.17, 0.165, 0.155), (0.34, 0.33, 0.31))
+        return n.mix(n.math('MAXIMUM', pore, crack), c, (0.05, 0.048, 0.045)), add(0.62, mul(grain, 0.3)), sub(add(0.6, mul(grain, 0.25)), n.math('MAXIMUM', pore, crack)), 0.003
+    if kind == 'paving':
+        one, joint = laid(0.6, 0.4, 0.012)
+        c = n.mix(add(mul(one, 0.55), mul(clouds, 0.45)), (0.12, 0.116, 0.11), (0.3, 0.29, 0.275))
+        c = n.times(c, n.mix(n.noise(P, 34), (0.75, 0.75, 0.75), (1.2, 1.2, 1.2)))
+        level = add(add(0.62, mul(one, 0.18)), mul(grain, 0.1))  # no two slabs lie at the same height
+        return n.mix(joint, c, (0.03, 0.028, 0.024)), add(0.6, mul(grain, 0.3)), mul(level, sub(1.0, joint)), 0.007
+    if kind == 'brick':
+        one, joint = laid(0.225, 0.075, 0.011)
+        c = n.mix(one, (0.15, 0.045, 0.026), (0.36, 0.135, 0.075))
+        c = n.times(c, n.mix(n.noise(P, 30), (0.55, 0.52, 0.5), (1.35, 1.35, 1.35)))
+        c = n.mix(joint, c, n.mix(n.noise(P, 55), (0.15, 0.14, 0.125), (0.34, 0.32, 0.29)))
+        c = n.times(c, n.mix(n.ramp(clouds, 0.3, 0.7), (0.5, 0.48, 0.46), (1.1, 1.1, 1.1)))  # soot
+        return c, add(0.7, mul(grain, 0.25)), add(mul(sub(1.0, joint), add(0.6, mul(one, 0.15))), mul(n.noise(P, 90, 4), 0.25)), 0.008
+    if kind == 'plaster':
+        runs = n.noise(n.xyz(mul(u, 5.5), mul(v, 0.5)), 1.0)  # what rain leaves under every ledge
+        crack = cracks(0.4, 0.004)
+        c = n.mix(n.ramp(add(mul(clouds, 0.5), mul(runs, 0.5)), 0.36, 0.64), (0.27, 0.245, 0.205), (0.52, 0.49, 0.44))
+        return n.mix(crack, c, (0.1, 0.09, 0.075)), add(0.7, mul(grain, 0.25)), sub(add(mul(n.noise(P, 26), 0.6), mul(grain, 0.2)), mul(crack, 0.8)), 0.003
+    if kind == 'wood':
+        one, joint = laid(1.9, 0.135, 0.004, 0.37)
+        at = n.xyz(add(mul(u, 1.6), mul(one, 37.0)), mul(v, 26.0), mul(one, 11.0))
+        veins, fine = n.noise(at, 1.0, 4), n.noise(n.xyz(mul(u, 9.0), mul(v, 300.0), one), 1.0, 2)
+        c = n.mix(add(mul(n.ramp(veins, 0.3, 0.7), 0.75), mul(fine, 0.25)), (0.085, 0.041, 0.018), (0.3, 0.17, 0.085))
+        c = n.times(c, n.mix(one, (0.68, 0.66, 0.64), (1.15, 1.15, 1.15)))
+        return n.mix(joint, c, (0.012, 0.008, 0.005)), add(0.34, mul(fine, 0.25)), sub(add(0.55, mul(add(veins, fine), 0.12)), joint), 0.003
+    # iron: old paint that lost against the rain
+    rust = n.ramp(add(mul(n.noise(P, 3.2, 8, 0.65), 0.75), mul(n.noise(P, 24), 0.25)), 0.5, 0.56)
+    c = n.mix(n.noise(P, 42, 6, 0.7), (0.085, 0.024, 0.008), (0.33, 0.115, 0.032))
+    return n.mix(rust, (0.022, 0.026, 0.027), c), add(0.3, mul(rust, 0.55)), add(0.4, mul(rust, n.noise(P, 60, 6, 0.7))), 0.003
+
+
+def surface(kind, tint=(1, 1, 1), rough=1.0, bump=1.0, seed=0.0):
+    """A material from formulas, in its real size, on floors and walls: asphalt, concrete, paving, brick, plaster, wood
+    or iron. No pictures, so it never repeats and stays sharp up close. seed: another piece of the same stuff"""
+    m = D.materials.new(kind)
     m.use_nodes = True
-    n, b, f = Nodes(m.node_tree), m.node_tree.nodes['Principled BSDF'], _maps(folder)
-    place = n.new('ShaderNodeMapping', Vector=n.new('ShaderNodeTexCoord').outputs['Object'])
-    place.inputs['Scale'].default_value, place.inputs['Rotation'].default_value[2] = (1 / tile,) * 3, radians(turn)
-    at = place.outputs[0]
-
-    def image(file, color):  # from three sides, so that walls and floors both work without unwrapping
-        out = n.image(file, at, color)
-        out.node.projection, out.node.projection_blend = 'BOX', 0.15
-        return out
-
-    n.set(b.inputs['Base Color'], n.times(image(f['color'], True), (*tint, 1)))
-    if f['rough']:
-        n.set(b.inputs['Roughness'], n.math('MULTIPLY', image(f['rough'], False), rough, clamp=True))
-    if f['height']:
-        h = n.new('ShaderNodeBump', Strength=bump, Distance=0.01, Height=image(f['height'], False))
-        n.set(b.inputs['Normal'], h.outputs[0])
+    n, b = Nodes(m.node_tree), m.node_tree.nodes['Principled BSDF']
+    color, dull, height, deep = _skin(n, kind, seed)
+    n.set(b.inputs['Base Color'], n.times(color, (*tint, 1)))
+    n.set(b.inputs['Roughness'], n.math('MULTIPLY', dull, rough, clamp=True))
+    n.set(b.inputs['Normal'], n.new('ShaderNodeBump', Strength=min(1.0, bump), Distance=deep * max(1.0, bump), Height=height).outputs[0])
     return m
 
 
-def wet(folder, tile=2.4, puddles=0.6, dark=0.4, seed=0.0, falling=True):
+def wet(kind, puddles=0.6, dark=0.45, seed=0.0, falling=True, tint=(1, 1, 1)):
     """The same surface after rain: darker, mirror-flat in the puddles, and rings where drops land. For floors."""
-    m = D.materials.new('wet ' + os.path.basename(folder))
+    m = D.materials.new('wet ' + kind)
     m.use_nodes = True
-    n, b, f = Nodes(m.node_tree), m.node_tree.nodes['Principled BSDF'], _maps(folder)
+    n, b = Nodes(m.node_tree), m.node_tree.nodes['Principled BSDF']
+    color, dull, height, deep = _skin(n, kind, seed)
     P = n.new('ShaderNodeTexCoord').outputs['Object']
-    at = n.vec('SCALE', P, 1 / tile)
-    height = n.image(f['height'], at, False)
     # water collects where the ground is low, on a scale of metres and again on a scale of millimetres
-    low = n.new('ShaderNodeTexNoise', Vector=n.vec('ADD', P, (seed, seed, 0)), Scale=0.42, Detail=4.0, Roughness=0.55)
-    level = n.math('ADD', low.outputs[0], n.math('MULTIPLY', n.math('SUBTRACT', 0.5, height), 0.16))
+    low = n.noise(n.vec('ADD', P, (seed, seed, 0)), 0.42, 4.0)
+    level = n.math('ADD', low, n.math('MULTIPLY', n.math('SUBTRACT', 0.5, height), 0.16))
     pool = n.ramp(level, 0.62 - puddles * 0.24, 0.67 - puddles * 0.24)
     dry = n.math('SUBTRACT', 1.0, pool)
-    n.set(b.inputs['Base Color'], n.times(n.image(f['color'], at), (dark, dark, dark * 1.03, 1)))
-    rough = n.math('MULTIPLY', n.image(f['rough'], at, False), 0.42)
-    n.set(b.inputs['Roughness'], n.math('ADD', n.math('MULTIPLY', rough, dry), 0.015))
+    n.set(b.inputs['Base Color'], n.times(color, (dark * tint[0], dark * tint[1], dark * tint[2] * 1.03, 1)))
+    n.set(b.inputs['Roughness'], n.math('ADD', n.math('MULTIPLY', n.math('MULTIPLY', dull, 0.42), dry), 0.015))
     b.inputs['IOR'].default_value = 1.36
-    stone = n.new('ShaderNodeBump', Strength=0.75, Distance=0.012)
+    stone = n.new('ShaderNodeBump', Strength=0.75, Distance=deep * 1.5)
     n.set(stone.inputs['Height'], n.math('MULTIPLY', height, n.math('ADD', n.math('MULTIPLY', dry, 0.985), 0.015)))
     last = stone.outputs[0]
     if falling:
@@ -421,18 +494,44 @@ def sun(height, side, strength=4.0, color=5200, soft=0.5):
     return o
 
 
-def sky(file, strength=1.0, tint=(1, 1, 1), turn=0.0):
-    """A real place photographed all around. It lights the set and is what shiny things reflect"""
+def sky(height=-12, side=0, strength=1.0, clouds=0.5, tint=(1, 1, 1), glow=(0.5, 0.3, 0.16), stars=0.0, seed=0.0):
+    """The sky all around, from formulas. It lights the set and is what shiny things reflect.
+
+    height  of the sun over the horizon in degrees: 50 noon, 8 a low sun, 0 sunset, -12 night
+    side    where the sun is, as in sun(). For its hard light and its shadows add a sun() of the same height
+    clouds  0 clear, 0.5 broken, 1 closed. glow: what a town throws on the night's horizon. stars: 0 to 1
+    """
     w = D.worlds.new('sky')
     bpy.context.scene.world = w
     w.use_nodes = True
     n = Nodes(w.node_tree)
-    place = n.new('ShaderNodeMapping', Vector=n.new('ShaderNodeTexCoord').outputs['Generated'])
-    place.inputs['Rotation'].default_value[2] = radians(turn)
-    e = n.new('ShaderNodeTexEnvironment', Vector=place.outputs[0])
-    e.image = D.images.load(file, check_existing=True)
+    way = n.new('ShaderNodeTexCoord').outputs['Generated']
+    up = n.new('ShaderNodeSeparateXYZ', Vector=way).outputs[2]
+    day = ease(height, -9, 3)
+    high = n.math('MAXIMUM', up, 0.0)
+    low = n.math('EXPONENT', n.math('MULTIPLY', high, -7.0))  # 1 at the horizon, 0 overhead
+    color = n.mix(low, (0.006, 0.011, 0.026), tuple(0.012 + 0.09 * v for v in glow))
+    if stars:
+        d = n.new('ShaderNodeTexVoronoi', Vector=way, Scale=190.0)
+        big = n.new('ShaderNodeSeparateColor', Color=d.outputs['Color']).outputs[0]
+        dot = n.math('MULTIPLY', n.ramp(d.outputs['Distance'], 0.13, 0.03), n.math('POWER', big, 9.0))
+        color = n.mix(n.math('MULTIPLY', dot, stars, clamp=True), color, (1.6, 1.7, 2.0))
+    if day > 0:
+        air = n.new('ShaderNodeTexSky', {'sun_disc': False, 'sun_elevation': radians(max(height, 0.5)), 'sun_rotation': radians(180 - side)})
+        color = n.mix(day, color, n.vec('SCALE', air.outputs[0], 0.12))
+    if clouds:
+        # a flat ceiling far above, seen from below: small and close together towards the horizon
+        over = n.vec('SCALE', way, n.math('DIVIDE', 1.0, n.math('ADD', high, 0.12)))
+        puffs = n.noise(n.vec('ADD', over, (seed * 7.1 + 3, seed * 3.3, 0)), 0.85, 8.0, 0.58)
+        thick = n.math('MULTIPLY', n.ramp(puffs, 0.72 - 0.44 * clouds, 0.88 - 0.44 * clouds), n.ramp(up, 0.0, 0.05))
+        red = ease(height, 14, 0)  # a low sun colours them from below
+        sunlit = [a + (b - a) * red for a, b in zip((0.95, 0.93, 0.9), (0.62, 0.27, 0.15))]
+        shaded = [a + (b - a) * red for a, b in zip((0.3, 0.32, 0.36), (0.09, 0.075, 0.105))]
+        lit = tuple(0.02 + 0.05 * g + day * v for g, v in zip(glow, sunlit))
+        shade = tuple(0.009 + 0.02 * g + day * v for g, v in zip(glow, shaded))
+        color = n.mix(n.math('MULTIPLY', thick, 0.94), color, n.mix(n.ramp(puffs, 0.45, 0.78), lit, shade))
     back = w.node_tree.nodes['Background']
-    n.set(back.inputs[0], n.times(e.outputs[0], (*tint, 1)))
+    n.set(back.inputs[0], n.times(color, (*tint, 1)))
     back.inputs[1].default_value = strength
 
 

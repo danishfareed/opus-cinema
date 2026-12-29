@@ -22,8 +22,9 @@ A picture looks computer-made for reasons you can name. Fix the reasons in this 
 | Sky, sea, dunes, clouds, planets, cells | `cam.world` (GLSL) | endless detail from a formula |
 | Letters, charts, interfaces | DOM and SVG | sharp at any size |
 | Ink, paper, collage | `craft.js` on canvas | line and texture |
-| Real people, animals, crowds | the user's footage, or the AI camera (`draft.md`) | don't fake these in browser 3D |
-| Real rooms, streets, weather, products | the set (`set.md`) | scanned objects, real lenses, free |
+| Faces, crowds, animals close up | the user's footage (`footage.md`) | don't fake these in 3D |
+| People in silhouette, from behind, far away | the set (`set.md`) | the light draws them |
+| Real rooms, streets, weather, products | the set (`set.md`) | real light, real lenses, matter from formulas |
 
 Mix them: a DOM headline over a traced bottle, a canvas screen on a 3D phone, a GLSL sky behind a set.
 

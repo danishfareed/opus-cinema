@@ -1,6 +1,5 @@
 // Curiosity in G: a plucked figure that climbs, thins out when the blue goes, and comes home on one warm chord.
-export const files = ['audio/vo.mp3'],
-  seed = 11,
+export const seed = 11,
   master = { glue: 0.5, warmth: 0.25 };
 export default (s, { duration, shots }) => {
   const at = Object.fromEntries(shots.map((x) => [x.id, x.start]));
@@ -8,8 +7,6 @@ export default (s, { duration, shots }) => {
     .bus('music', { gain: -7, space: 0.3, size: 0.7 })
     .bus('drums', { gain: -11, space: 0.1 })
     .bus('fx', { gain: -9, space: 0.25 });
-  s.file('audio/vo.mp3', 0, { bus: 'voice', gain: 0 });
-  s.duck('music', 'voice', { depth: 5 }).duck('drums', 'voice', { depth: 4 });
 
   // chords follow the picture, not a grid: each lands on its cut
   const story = [

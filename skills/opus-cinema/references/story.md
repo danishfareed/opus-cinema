@@ -76,7 +76,7 @@ An explainer has a story too: WHO is the viewer, WANTS to understand something t
 
 ## People worth watching
 
-Give each person **one want, one habit and one contradiction**. A guard who is afraid of the dark. A bride in running shoes. Write it into `cast.is` and into `feels`: a video model plays what you tell it, and "sad" is not playable. "He pretends to look for his keys" is.
+Give each person **one want, one habit and one contradiction**. A guard who is afraid of the dark. A bride in running shoes. Write it into `feels` and then into the hands and the feet: "sad" can't be staged. "He pretends to look for his keys" can.
 
 Dialogue: under six words a line, and never what they mean. "You still have that coat." If the line says what the picture shows, cut the line.
 
@@ -88,7 +88,7 @@ You can't judge this yourself, because you know what it's supposed to mean. So g
 oc audience <film|video>      # the film as plain numbered pictures, in a folder that gives nothing away, and the questions to ask
 ```
 
-Start a fresh agent that has seen nothing of this conversation, the treatment or the folder. One is enough for a round; it costs less than one take. Give it only that picture and the questions the command prints. No hints: not the title, not "the lighthouse film". Then hold its answers against your five lines:
+Start a fresh agent that has seen nothing of this conversation, the treatment or the folder. One is enough for a round. Give it only that picture and the questions the command prints. No hints: not the title, not "the lighthouse film". Then hold its answers against your five lines:
 
 - It names who, what they want and what changed: the story is there.
 - It describes things and places, but no want: the want isn't visible. Put it in the hand, in the first shot.
@@ -96,4 +96,4 @@ Start a fresh agent that has seen nothing of this conversation, the treatment or
 - It sees something that isn't there ("he stands on the suitcase"): that's framing, not story. Pull the two things apart in the picture.
 - It invents another story that is better: take it.
 
-Do it with the draft, while a change costs nothing. In grey figures it's harder to read than in the finished film, so what works here will work there. The pictures are silent, so it can't hear what the sound tells: a phone that rings, a call from the sea. Expect that gap, and only that one. Without a second agent, show the user the picture and ask what happens in it.
+Do it with the rehearsal, while a change costs nothing. In coloured figures it's harder to read than in the finished film, so what works here will work there. The pictures are silent, so it can't hear what the sound tells: a phone that rings, a call from the sea. Expect that gap, and only that one. Without a second agent, show the user the picture and ask what happens in it.

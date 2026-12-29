@@ -1,4 +1,5 @@
 // stage.py + timeline.js → frames filmed by Blender → a clip folder, the same kind that phone footage becomes.
+// draft() is the rehearsal: seconds, plain colours, exact movement. shoot() films the same stage.py for real.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -22,7 +23,7 @@ const sum = (f) => {
   if (!sums.has(k)) sums.set(k, createHash('sha256').update(fs.readFileSync(f)).digest('hex'));
   return sums.get(k);
 };
-/** Pictures, fonts and props that the set's Python names. A new label on the bottle means new frames; a new logo elsewhere doesn't */
+/** Pictures, fonts and 3D files that the set's Python names. A new label on the bottle means new frames; a new logo elsewhere doesn't */
 function named(dir, code) {
   const out = [],
     says = (name) => new RegExp(`(^|[^\\w-])${name.replace(/[^\w-]/g, '\\$&')}([^\\w-]|$)`).test(code);
@@ -30,7 +31,7 @@ function named(dir, code) {
     for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) {
       const f = path.join(d, e.name);
       if (e.isDirectory()) {
-        if (!/^(clips|drafts|takes)$/.test(path.relative(path.join(dir, 'assets'), f))) walk(f, all || says(e.name));
+        if (path.relative(path.join(dir, 'assets'), f) !== 'clips') walk(f, all || says(e.name));
       } else if (all || says(e.name)) out.push(f);
     }
   };
@@ -51,116 +52,89 @@ export const recipe = (dir, extra) => {
   for (const f of named(dir, code)) h.update(path.relative(dir, f).replaceAll('\\', '/')).update(sum(f));
   return h.digest('hex').slice(0, 16);
 };
-/** Shots with the same `roll` are filmed in one go. It is what a video model gets, so it lasts whole seconds, 4 at least. */
-export const rolls = (T) => {
-  const R = [];
-  for (const s of T.shots.filter((x) => x.by === 'ai')) {
-    const id = s.roll ?? s.id,
-      last = R.at(-1);
-    if (last?.id === id && Math.abs(last.end - s.start) < 1e-6) {
-      last.shots.push(s);
-      last.end = s.end;
-    } else if (R.some((r) => r.id === id)) throw new Hint(`Roll "${id}" is interrupted by another shot`);
-    else R.push({ id, start: s.start, end: s.end, shots: [s] });
-  }
-  for (const r of R) r.seconds = Math.max(4, Math.ceil(r.end - r.start - 0.02));
-  return R;
-};
-export const wantedRolls = (T, shot) => {
-  const all = rolls(T),
-    names = shot && String(shot).split(',');
-  if (!all.length) throw new Hint(`No shot in timeline.js has by: 'ai'`);
-  const some = names ? all.filter((r) => names.includes(r.id) || r.shots.some((s) => names.includes(s.id))) : all;
-  if (!some.length) throw new Hint(`No AI shot "${shot}". Have: ${all.map((r) => r.id).join(', ')}`);
+/** The shots that Blender films, or some of them. The others are footage or drawn in code. */
+export const wantedShots = (T, shot) => {
+  const all = T.shots.filter((s) => !['footage', 'code'].includes(s.by)),
+    some = shot ? all.filter((s) => String(shot).split(',').includes(s.id)) : all;
+  if (!some.length)
+    throw new Hint(
+      shot ? `No shot "${shot}". Have: ${all.map((s) => s.id).join(', ')}` : 'No shot here is filmed on a set',
+    );
   return some;
 };
-/** Is the draft on disk the one that draft.py makes now? */
-export const draftKey = (dir, T, r) =>
-  recipe(dir, { size: T.size, fps: T.fps ?? 24, cues: T.cues, start: r.start, seconds: r.seconds, shots: r.shots });
+const job = (dir, T, more) => {
+  if (!fs.existsSync(path.join(dir, 'stage.py')))
+    throw new Hint(`No stage.py in ${dir}. Start with: oc new <folder> --kind movie`);
+  return { film: dir, stage: 'stage', cues: T.cues, shots: T.shots, duration: T.duration, ...more };
+};
+const sizeOf = (T) => (Array.isArray(T.size) ? T.size : SIZES[T.size ?? '9:16']);
+/** Single pictures of certain moments */
+const moments = (at, shots, name) =>
+  at.map((t) => {
+    const s = shots.findLast((x) => t >= x.start - 1e-6 && t < x.end + 1e-6) ?? shots[0];
+    return { shot: s.id, T: t, file: name(s, t) };
+  });
 
-/** draft.py → assets/drafts/<roll>.mp4, the moving plan a video model follows. at: single pictures instead. */
+/** The rehearsal: stage.py in seconds, as plain pictures. The film plays it until the shot is filmed for real. */
 export async function draft(dir, { shot, at, log = () => {} } = {}) {
   dir = path.resolve(dir);
   needBlender();
-  const stage = ['draft', 'stage'].find((n) => fs.existsSync(path.join(dir, `${n}.py`)));
-  if (!stage) throw new Hint(`No draft.py in ${dir}. Start with: oc new <folder> --kind movie`);
   const T = await timing(dir),
-    full = Array.isArray(T.size) ? T.size : SIZES[T.size ?? '9:16'],
+    full = sizeOf(T),
     pixels = full.map((v) => Math.round((v * 720) / Math.min(...full) / 2) * 2),
-    fps = T.fps ?? 24,
-    base = {
-      film: dir,
-      stage,
-      draft: true,
-      pixels,
-      samples: 8,
-      fps,
-      size: full,
-      cues: T.cues,
-      shots: T.shots,
-      duration: T.duration,
-    },
+    fps = T.fps ?? 30,
+    wanted = wantedShots(T, shot),
+    base = job(dir, T, { draft: true, pixels, samples: 8, fps, size: full }),
     out = path.join(dir, 'out');
   fs.mkdirSync(out, { recursive: true });
-  const on = (t, list) => list.findLast((s) => t >= s.start - 1e-6) ?? list[0];
   if (at) {
-    const list = wantedRolls(T, shot).flatMap((r) => r.shots),
-      frames = at.map((t) => {
-        const s = on(t, list);
-        return { shot: s.id, T: t, file: path.join(out, `draft-${clean(s.id)}-${t.toFixed(2)}.jpg`) };
-      });
+    const frames = moments(at, wanted, (s, t) => path.join(out, `draft-${clean(s.id)}-${t.toFixed(2)}.jpg`));
     await film(base, frames, log);
     return { stills: frames.map((f) => f.file) };
   }
-  const home = path.join(dir, 'assets', 'drafts'),
-    list = wantedRolls(T, shot).map((r) => {
-      const reel = path.join(out, 'draft', clean(r.id));
-      fs.rmSync(reel, { recursive: true, force: true });
-      fs.mkdirSync(reel, { recursive: true });
-      const frames = Array.from({ length: Math.round(r.seconds * fps) }, (_, i) => {
-        const t = +(r.start + i / fps).toFixed(5);
-        return { shot: on(t, r.shots).id, T: t, file: path.join(reel, `${String(i + 1).padStart(5, '0')}.jpg`) };
-      });
-      return { ...r, reel, frames };
-    });
-  fs.mkdirSync(home, { recursive: true });
-  await film(
-    base,
-    list.flatMap((r) => r.frames),
-    log,
-  );
-  const made = [];
-  for (const r of list) {
-    const file = path.join(home, `${clean(r.id)}.mp4`);
-    // prettier-ignore
-    await ff(['-y', '-framerate', String(fps), '-i', path.join(r.reel.replace(/%/g, '%%'), '%05d.jpg'), '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
-      '-c:v', 'libx264', '-crf', '15', '-preset', 'medium', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', file]);
-    fs.writeFileSync(
-      file.replace(/mp4$/, 'json'),
-      JSON.stringify({ key: draftKey(dir, T, r), seconds: r.seconds, start: r.start, shots: r.shots }, null, 1),
-    );
-    // until a take is picked the film plays its draft, so that story, cuts and music can be judged before anything is paid
-    for (const s of r.shots) {
-      const n = Math.max(1, Math.round((s.end - s.start) * fps)),
-        clip = path.join(dir, 'assets', 'clips', s.id),
-        old = path.join(clip, 'clip.json'),
-        first = Math.round((s.start - r.start) * fps);
-      if (fs.existsSync(clip) && !(fs.existsSync(old) && JSON.parse(fs.readFileSync(old)).source === 'draft.py'))
-        continue;
-      fs.rmSync(clip, { recursive: true, force: true });
-      fs.mkdirSync(clip, { recursive: true });
-      for (let k = 0; k < n; k++)
-        fs.copyFileSync(
-          r.frames[Math.min(first + k, r.frames.length - 1)].file,
-          path.join(clip, `${String(k + 1).padStart(5, '0')}.jpg`),
-        );
-      // prettier-ignore
-      fs.writeFileSync(old, JSON.stringify({ name: s.id, fps, frames: n, width: pixels[0], height: pixels[1], duration: +(n / fps).toFixed(3), audio: null, from: 0, source: 'draft.py' }, null, 1));
+  const list = [];
+  for (const s of wanted) {
+    const c = clipOf(dir, s.id);
+    if (c.there && c.source !== 'stage.py')
+      throw new Hint(`assets/clips/${s.id} holds other footage. Rename the shot, or move that folder`);
+    if (c.there && !c.draft) {
+      log(`${s.id} is filmed already and stays. To rehearse it again, move assets/clips/${s.id} away`);
+      continue;
     }
-    fs.rmSync(r.reel, { recursive: true, force: true });
-    made.push({ file, seconds: r.seconds, shots: r.shots.map((s) => s.id) });
+    const part = c.home + '.part',
+      n = Math.max(1, Math.round((s.end - s.start) * fps));
+    fs.rmSync(part, { recursive: true, force: true });
+    fs.mkdirSync(part, { recursive: true });
+    const frames = Array.from({ length: n }, (_, i) => ({
+      shot: s.id,
+      T: +(s.start + i / fps).toFixed(5),
+      file: path.join(part, `${String(i + 1).padStart(5, '0')}.jpg`),
+    }));
+    list.push({ ...s, home: c.home, part, frames });
   }
-  return { drafts: made };
+  if (!list.length) return { clips: [] };
+  const clips = [];
+  try {
+    await film(
+      base,
+      list.flatMap((s) => s.frames),
+      log,
+    );
+    for (const s of list) {
+      const n = s.frames.length,
+        meta = { name: s.id, fps, frames: n, width: pixels[0], height: pixels[1], duration: +(n / fps).toFixed(3) };
+      fs.writeFileSync(
+        path.join(s.part, 'clip.json'),
+        JSON.stringify({ ...meta, audio: null, from: 0, source: 'stage.py', draft: 'rehearsal' }, null, 1),
+      );
+      fs.rmSync(s.home, { recursive: true, force: true });
+      fs.renameSync(s.part, s.home);
+      clips.push({ dir: s.home, ...meta });
+    }
+  } finally {
+    for (const s of list) fs.rmSync(s.part, { recursive: true, force: true });
+  }
+  return { clips };
 }
 
 /**
@@ -171,45 +145,28 @@ export async function draft(dir, { shot, at, log = () => {} } = {}) {
 export async function shoot(dir, { shot, at, draft = false, scale, samples, log = () => {} } = {}) {
   dir = path.resolve(dir);
   needBlender();
-  if (!fs.existsSync(path.join(dir, 'stage.py')))
-    throw new Hint(`No stage.py in ${dir}. Start with: oc new <folder> --kind cinema`);
   const T = await timing(dir),
-    full = Array.isArray(T.size) ? T.size : SIZES[T.size ?? '9:16'],
+    full = sizeOf(T),
     k = +(scale ?? (draft ? 0.4 : 0.6)),
     pixels = full.map((v) => Math.round((v * k) / 2) * 2),
     spp = +(samples ?? (draft ? 24 : 64)),
     [cw, ch] = draft ? pixels : full,
     fps = T.fps ?? 30,
-    filmed = T.shots.filter((s) => !s.by || s.by === 'set'),
-    wanted = shot ? filmed.filter((s) => String(shot).split(',').includes(s.id)) : filmed;
-  if (!wanted.length) throw new Hint(`No shot "${shot}". Have: ${filmed.map((s) => s.id).join(', ')}`);
-  const base = {
-      film: dir,
-      stage: 'stage',
-      pixels,
-      samples: spp,
-      fps,
-      size: full,
-      cues: T.cues,
-      shots: T.shots,
-      duration: T.duration,
-    },
+    wanted = wantedShots(T, shot),
+    base = job(dir, T, { pixels, samples: spp, fps, size: full }),
     out = path.join(dir, 'out');
   fs.mkdirSync(out, { recursive: true });
 
   if (at) {
-    const frames = at.map((t) => {
-      const s = wanted.findLast((x) => t >= x.start - 1e-6 && t < x.end + 1e-6) ?? wanted[0];
-      return { shot: s.id, T: t, file: path.join(out, `set-${clean(s.id)}-${t.toFixed(2)}.png`) };
-    });
+    const frames = moments(at, wanted, (s, t) => path.join(out, `set-${clean(s.id)}-${t.toFixed(2)}.png`));
     await film(base, frames, log);
     return { stills: frames.map((f) => f.file) };
   }
 
-  // before hours of filming, not after. The rough draft of an AI shot may be replaced: that is what the set is for
+  // before hours of filming, not after
   for (const s of wanted) {
     const c = clipOf(dir, s.id);
-    if (c.there && !['stage.py', 'draft.py'].includes(c.source))
+    if (c.there && c.source !== 'stage.py')
       throw new Hint(`assets/clips/${s.id} holds other footage. Rename the shot, or move that folder`);
     if (draft && c.source === 'stage.py' && !c.draft)
       log(

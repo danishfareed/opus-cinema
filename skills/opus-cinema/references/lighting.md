@@ -37,7 +37,7 @@ studio([
 | **Matte plastic, ceramics, packaging** | Big key at 45°, fill 2 stops under, thin rim to separate |
 | **Food** | One big source from behind at 160 to 200°, bounce from the front at -2. Gloss and steam only show against back light |
 | **Fabric, leather, paper, food crumb** | Hard, raking light from the side at a low angle. Texture is made of shadows |
-| **Skin (footage or generated)** | Large, soft, slightly above, 45° off; shadow side towards camera. Small catchlight in the upper eye |
+| **Skin** | Large, soft, slightly above, 45° off; shadow side towards camera. Small catchlight in the upper eye |
 | **Screens and phones** | Dim room, the screen is the key. Add one long reflection across the glass to prove it is glass |
 | **Architecture** | Low sun raking across, long shadows, or blue hour with warm windows |
 | **Cars** | One overhead bank longer than the car. The highlight should run the length of the body unbroken |

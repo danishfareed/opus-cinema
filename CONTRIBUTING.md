@@ -3,15 +3,15 @@
 Thank you for thinking about it. The most useful things, in order:
 
 1. **A film that went wrong.** Open an issue with what you asked for, what you got (a still is enough), and the output of `oc doctor`.
-2. **A film with a story**, for the AI camera or the set. A take you paid for, good or bad, with its draft: nobody can learn this alone.
+2. **A film with a story**, built in `stage.py`. Or a better way to build one thing that this studio is bad at: a coat, a tree, a wave, a hand.
 3. **A new drawn style.**
 4. **A correction** to a guide, especially if you do that job for a living.
 
 ## Adding a film
 
-A film in `skills/opus-cinema/films` is there to learn from. It needs `FILM.md`, `timeline.js`, `film.html`, `score.js` and a `draft.py` or `stage.py`. `FILM.md` has the five lines of the story and says what the earlier versions got wrong.
+A film in `skills/opus-cinema/films` is there to learn from. It needs `FILM.md`, `timeline.js`, `film.html`, `score.js` and `stage.py`. `FILM.md` has the five lines of the story and says what the earlier versions got wrong.
 
-Before you open a pull request, show it to somebody who knows nothing (`oc audience`) and paste their answers, also the unkind ones. Only things that are yours or free for any use (CC0). No real people, no brands. Attach a small MP4; don't commit videos or props.
+Before you open a pull request, show it to somebody who knows nothing (`oc audience`) and paste their answers, also the unkind ones. Everything in it is built in code or drawn by you: no downloaded models, no pictures or sounds from a generator. No real people, no brands. Attach a small MP4; don't commit videos.
 
 ## Adding a drawn style
 
@@ -34,4 +34,4 @@ npm run test:render    # real films through a real browser; run `oc setup` first
 npm run format
 ```
 
-Three rules keep it working: a film takes everything from time, tool versions are pinned (the voice model is the exception: its library always loads the newest), and every new function gets a line in `references/engine.md` and a test.
+Four rules keep it working: no other AI model and no asset library may come back in (a test looks for that), a film takes everything from time, tool versions are pinned, and every new function gets a line in `references/engine.md` and a test.

@@ -1,5 +1,23 @@
-// Word-timed captions. words = [{ w: "Every", s: 0.16, e: 0.62 }, ...] as written by `oc voice` / `oc transcribe`.
+// Word-timed captions. words = [{ w: "Every", s: 0.16, e: 0.62 }, ...] as written by `oc captions`.
 import { ease, inv, lerp, spring } from './motion.js';
+
+/**
+ * Words on screen without a voice: lines([[0.2, 1.9, 'It goes red'], [2.3, 4, 'because the blue has left']]).
+ * Give a line about a third of a second for each word, and never less than one second.
+ */
+export const lines = (rows) =>
+  rows.flatMap(([from, to, text], line) => {
+    const words = text.split(/\s+/),
+      size = words.map((w) => w.length + 2),
+      all = size.reduce((a, b) => a + b, 0),
+      said = Math.min(to - from, words.length * 0.3); // they arrive at reading speed, then stay until the line ends
+    let t = from;
+    return words.map((w, i) => {
+      const s = t;
+      t += (said * size[i]) / all;
+      return { w, s: +s.toFixed(3), e: +(i === words.length - 1 ? to : t).toFixed(3), line };
+    });
+  });
 
 /** Group words into phrases that break on punctuation, pauses and length, never leaving one short word alone. */
 export function phrases(words, { maxChars = 22, maxWords = 4, gap = 0.45 } = {}) {
@@ -11,7 +29,11 @@ export function phrases(words, { maxChars = 22, maxWords = 4, gap = 0.45 } = {})
   };
   words.forEach((w, i) => {
     const len = cur.reduce((n, x) => n + x.w.length + 1, 0) + w.w.length;
-    if (cur.length && (len > maxChars || cur.length >= maxWords || w.s - cur.at(-1).e > gap)) flush();
+    if (
+      cur.length &&
+      (len > maxChars || cur.length >= maxWords || w.s - cur.at(-1).e > gap || w.line !== cur.at(-1).line)
+    )
+      flush();
     cur.push(w);
     if (/[.!?…,;:—]["'”’)]?$/.test(w.w)) flush();
   });

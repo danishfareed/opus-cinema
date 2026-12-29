@@ -47,19 +47,17 @@ Write the sound column in the shot table before animating. A cut that has a soun
 
 ## Voice
 
-`oc voice audio/script.txt` speaks a script on this machine and writes `words.json` with the time of every word. One sentence per line in the script. Listen to the numbers it prints, and rewrite anything misheard.
+This studio has no voice of its own, and most films don't need one: a story is told by what happens, an explainer by short lines on the picture (`lines` in `engine.md`). Where a voice belongs, it is a person's. Write the script, ask the user to record it, a phone in a quiet room is enough, and give them three tips: hold it a hand's width away, stand up, read each line twice.
+
+`oc captions vo.wav script.txt` lays the script over the recording: one line in the script for each breath. It finds the pauses by loudness, so the start of every line is exact to a few hundredths of a second, and the words inside are estimated by their length. Compare its lines with the pauses you see in `oc ears`. If the speaker left something out, change the script to what was really said.
 
 Write for the ear:
 - Sentences of 4 to 12 words. One thought each. Present tense, active verbs.
 - Around 150 words a minute for calm, 170 to 185 for shorts. Twenty seconds is 50 to 60 words.
 - Put the important word last. "It runs on *light*."
-- Spell out what it might misread: numbers, names, abbreviations.
 - Say what the picture cannot show, and shut up when the picture can.
 
-Voices worth trying first: `af_heart` (warm, clear), `am_michael` (steady), `bf_emma` (British, calm), `bm_george` (British, older). One speed for the whole film.
-A person's own recording beats any synthetic voice. If the user has one, use it: `oc transcribe voice.m4a`.
-
-Don't clone or imitate a real person's voice without their permission, and say that a voice is synthetic when the viewer could reasonably think it is a real speaker.
+Until the recording is there, time the film with `lines`. When it comes, set the cuts from its times.
 
 ## Mixing
 

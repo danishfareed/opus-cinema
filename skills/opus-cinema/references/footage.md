@@ -5,7 +5,7 @@ People's own material beats anything made here for truth. Your job is selection,
 ## First, look
 
 1. `oc study video.mp4` for size, length, cuts, colour, loudness, and a sheet. Read the sheet.
-2. `oc transcribe video.mp4` if anyone speaks. Read the words before touching the picture.
+2. If anyone speaks, you need the words, and this studio can't listen. Ask for the script, or for subtitles: YouTube, phones and meeting tools all write them (`.srt` or `.vtt`). Read them before touching the picture. Without any text you can still find the pauses, cut the air and look, but say that you don't know what is said, and don't choose sentences blindly.
 3. Write a short log: what is usable, from where to where, why. Quote the best sentences with their times.
 
 Never change the original files. Everything you make goes in the film folder.
@@ -20,10 +20,12 @@ Never change the original files. Everything you make goes in the film folder.
 ## Tighten speech
 
 ```bash
-oc transcribe talk.mov --language en        # talk.words.json; say the language, or it hears English
-oc tighten talk.words.json --out edit.json  # pieces to keep, new word times for captions, and the new length
-oc clip talk.mov . --name talk              # frames and audio.wav; add --stabilise for shaky hands
+oc captions talk.mov talk.srt                              # or a text file with what is said → talk.words.json
+oc tighten talk.mov talk.words.json --out edit.json        # pieces to keep, words moved with them, and the new length
+oc clip talk.mov . --name talk                             # frames and audio.wav; add --stabilise for shaky hands
 ```
+
+`oc tighten talk.mov` works without any words. It takes out silence, not "um": to drop a word or a false start, take its time out of `keep` by hand.
 
 ```js
 import { clip, edit } from 'opus/footage.js';

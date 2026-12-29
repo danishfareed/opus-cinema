@@ -1,12 +1,13 @@
 # Opus Cinema 3.0: the draft
 
-Nothing in here is built yet. It is the complete plan for the next version, to read and change first. The version in this repo today is 2.0, and it still has the AI camera, the built-in voice and the downloaded objects that section 2 takes out.
+This is the complete plan for the next version, to read and change first. Step 1 is done: since 2.1 the AI camera, the built-in voice and the downloaded objects of section 2 are gone, and floors, walls and skies come from formulas. Everything else in here is still to be built.
 
 ## 1. The rule
 
 **Claude makes the whole film. No other AI model is used, anywhere.**
 
 - No video model, no picture model, no voice model, no speech-recognition model.
+- One footnote: Blender's own noise filter (Open Image Denoise) is a small trained network. It takes grain out of a finished picture and adds nothing, so it stays.
 - No key, no account, no payment. The tools and fonts are downloaded once. After that it works without internet.
 - Everything you see and hear is built by Claude for that film: people, clothes, animals, places, weather, light, camera, music, sounds.
 - Tools are allowed, because they only do what Claude tells them: Blender (the 3D studio), ffmpeg (makes the video file), a browser (titles and drawn films), Node.js, and free fonts.
@@ -14,7 +15,7 @@ Nothing in here is built yet. It is the complete plan for the next version, to r
 
 One sentence for the front page: **"Claude writes it, builds it, lights it, films it and scores it. Nothing else does."**
 
-## 2. What goes out
+## 2. What went out, in 2.1
 
 | Out | Why |
 |---|---|
@@ -25,7 +26,7 @@ One sentence for the front page: **"Claude writes it, builds it, lights it, film
 
 In the code that is `generate.mjs`, `price.mjs`, `crew.mjs`, `dailies.mjs`, `speech.mjs`, `props.mjs` and `takes.md`, about 1,500 lines, and roughly 20 of the 45 unit tests. The commands `dailies`, `pick`, `voice`, `transcribe` and `props` go with them.
 
-One of the 22 drawn films, Skylight, speaks with that built-in voice. It gets words on screen in place of the voice, or it leaves the gallery.
+One of the 22 drawn films, Skylight, spoke with that built-in voice. It has words on screen now.
 
 **What you lose, plainly:**
 
@@ -149,7 +150,7 @@ Each step ends with something to look at. The next one starts only when it's goo
 
 | Step | What | The result |
 |---|---|---|
-| 1 | Take the other models out, everywhere: code, instructions, front page, gallery. Publish that as 2.1, so the public page is right again | a repo with no other model in it |
+| 1 (done, 2.1) | Take the other models out, everywhere: code, instructions, front page, gallery. Publish that as 2.1, so the public page is right again | a repo with no other model in it |
 | 2 | The keeper standing still: body, coat, hands, wet oilskin | one picture |
 | 3 | Tower, gallery, lever, lamp, in the rain | one picture |
 | 4 | Sea, sky, whale | one picture |
@@ -184,7 +185,7 @@ Each step ends with something to look at. The next one starts only when it's goo
 
 ## 13. It's finished when
 
-- [ ] the skill contains no other AI model, and the new test proves it
+- [x] the skill contains no other AI model, and the new test proves it
 - [ ] The Keeper is a finished film, and strangers call its shots "filmed" or can't tell
 - [ ] a stranger tells its story correctly from the silent pictures
 - [ ] The Call is rebuilt and at least as good as before

@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.1.0 (December 2026)
+
+Only Claude. No video, picture or voice model has a hand in the films any more, and nothing in them is downloaded.
+
+**Gone**
+
+- The AI camera: `generate.mjs`, `oc dailies`, `oc pick`, and with it every price and every key.
+- The synthetic voice and the speech recogniser: `oc voice`, `oc transcribe`, `oc setup --voice`.
+- Scanned objects from Poly Haven: `oc props`, `f.prop()`, `f.hdri()`.
+
+**New**
+
+- Asphalt, concrete, paving, brick, plaster, wood, iron, wet floors with puddles, and the whole sky from noon to a starry night, all from formulas (`surface`, `wet`, `sky`).
+- One `stage.py` for both steps: `oc draft` rehearses it with coloured figures, `oc shoot` films the same file. `draft.py` is no longer needed.
+- `oc captions`: your recording and its text, or subtitles you already have, become the time of every word. It listens for pauses, not for words.
+- `oc tighten` works on the recording itself and finds the silences by loudness.
+- `lines()` in `opus/captions.js` for words on the picture without a voice. _Skylight_ tells its story that way now.
+- Your own 3D files on the set: `prop(f.file('assets', 'bottle.glb'))`.
+- `oc new <folder> --kind movie` starts with a complete little scene, _The Other Cup_.
+
+**If you have a film made with 2.0**
+
+- Films that use scanned objects or takes still work with [version 2.0.0](https://github.com/danishfareed/opus-cinema/tree/v2.0.0). That includes _The Call_, whose source is [there](https://github.com/danishfareed/opus-cinema/tree/v2.0.0/skills/opus-cinema/films/the-call).
+- Rename `draft.py` to `stage.py` and give it light. `oc draft` now writes to `assets/clips`.
+- The folder `voice` and the file `props.json` in `~/.cache/opus-cinema` are no longer used. You can delete them.
+
 ## 2.0.0 (December 2026)
 
 From drawn films to filmed ones.

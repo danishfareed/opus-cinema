@@ -5,9 +5,5 @@ node_modules/
 mix.wav
 *.beats.json
 **/assets/clips/
-**/assets/drafts/
-**/assets/takes/
-**/assets/props/
-**/assets/cast/
 tools/trailer/films.json
 site/

@@ -1,4 +1,4 @@
-"""Films a stage.py or a draft.py. Started by `oc shoot` and `oc draft`, never by hand"""
+"""Films a stage.py. Started by `oc draft` (the rehearsal) and `oc shoot` (the film), never by hand"""
 import importlib
 import json
 import os
@@ -14,7 +14,8 @@ import cine  # noqa: E402
 
 
 class Film:
-    """What a stage may ask: f.cues['hit'], f.shots['wide']['start'], f.size, f.fps, f.draft, f.prop('covered_car')"""
+    """What a stage may ask: f.cues['hit'], f.shots['wide']['start'], f.size, f.fps, f.draft (True in a rehearsal),
+    f.file('assets', 'bottle.glb') for something the user brought"""
 
     def __init__(self):
         self.cues, self.fps, self.size, self.duration = job['cues'], job['fps'], job['size'], job['duration']
@@ -24,14 +25,8 @@ class Film:
     def file(self, *path):
         f = os.path.join(job['film'], *path)
         if not os.path.exists(f):
-            raise SystemExit(f'Missing: {os.path.join(*path)}. For a prop: oc props get <film> {path[-1]}')
+            raise SystemExit(f'Missing: {os.path.join(*path)}')
         return f
-
-    def prop(self, name):
-        return self.file('assets', 'props', name)
-
-    def hdri(self, name):
-        return self.file('assets', 'props', name, name + '.hdr')
 
 
 draft = bool(job.get('draft'))

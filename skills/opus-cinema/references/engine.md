@@ -6,6 +6,7 @@ A film is a folder. One page draws any moment of it on request, in any order. Th
 my-film/
   timeline.js    size, fps, shots, cues. Shared by picture and sound
   film.html      the picture
+  stage.py       the set, when Blender films it (`set.md`)
   score.js       the sound (optional: music, effects, voice, mix)
   audio/         script.txt, vo.wav, words.json, mix.wav
   fonts/ assets/ out/
@@ -96,8 +97,10 @@ Also `fit(el, maxW, maxH)`, `count(el, from, to, k, format)`, `scramble(el, text
 
 ## Captions: `opus/captions.js`
 
+With a recording, `oc captions` writes `words.json` (`footage.md`). Without a voice, say what stands there and when: `lines([[0.2, 1.9, 'It goes red'], [2.3, 4, 'because the blue has left']])` gives the same kind of words.
+
 ```js
-const words = await (await fetch('audio/words.json')).json();
+const words = await (await fetch('audio/words.json')).json();   // or: lines(says)
 cap = captions({ words, style: 'punch', top: '64%', emphasise: { free: '#ffd84d' }, shade: 0.6, css: 'font-family:"Funnel Display"' });
 // in film({ frame({ T }) { cap(T); } })
 ```
@@ -261,8 +264,8 @@ Buses `music drums fx voice bed`, or any name you like; `bus(name, { gain, space
 | `oc render <film> --alpha` | transparent ProRes 4444 `.mov`, to lay over other video |
 
 | `oc audience <film>` | the film as plain numbered pictures, for a fresh agent that knows nothing: does the story arrive? |
-| `oc draft <film>` | `draft.py` → the moving plan for the AI camera (`draft.md`). `--at 1.2,4` for single pictures |
-| `oc dailies <film>`, `oc pick <film> <shot> <take>` | compare takes with their draft, choose one (`takes.md`) |
-| `oc props <word>`, `oc props get <film>`, `oc shoot <film>` | dress and film the set (`set.md`) |
+| `oc draft <film>` | rehearses `stage.py` with coloured figures (`draft.md`). `--at 1.2,4` for single pictures |
+| `oc shoot <film>` | films the same `stage.py` with real light (`set.md`). `--at` for stills, `--draft` for a quick look |
+| `oc captions <recording> <text>`, `oc tighten <recording>` | when each word is said, and the recording without its silences (`footage.md`) |
 
 Open the images they write with the Read tool. You cannot judge a film from its code.

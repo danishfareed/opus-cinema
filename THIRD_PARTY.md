@@ -11,22 +11,14 @@ Nothing below is part of this repository. `oc setup` installs it into `~/.cache/
 | [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)                       | 5.3.0   | GPL-3.0-or-later | encoding; run as a separate program |
 | [@ffprobe-installer/ffprobe](https://github.com/SavageCore/node-ffprobe-installer) | 2.1.2   | LGPL-2.1         | reading media files                 |
 
-With `oc setup --voice`:
-
-| Tool                                                                                     | Version | Licence            | Used for                      |
-| ---------------------------------------------------------------------------------------- | ------- | ------------------ | ----------------------------- |
-| [kokoro-js](https://github.com/hexgrad/kokoro) and the Kokoro-82M voice model            | 1.2.1   | Apache-2.0         | speaking                      |
-| [@huggingface/transformers](https://github.com/huggingface/transformers.js)              | 3.8.1   | Apache-2.0         | running the models            |
-| [Whisper base](https://huggingface.co/onnx-community/whisper-base_timestamped) by OpenAI |         | see its model page | hearing words and their times |
-
 With `oc setup --camera`:
 
 | Tool                               | Version | Licence          | Used for                                                                           |
 | ---------------------------------- | ------- | ---------------- | ---------------------------------------------------------------------------------- |
-| [Blender](https://www.blender.org) | 5.2.6   | GPL-3.0-or-later | filming sets and drafts; run as a separate program. What you make with it is yours |
+| [Blender](https://www.blender.org) | 5.2.6   | GPL-3.0-or-later | filming the set; run as a separate program. What you make with it is yours. It includes Intel's Open Image Denoise, a trained noise filter |
 
-With `oc props get`:
+Fonts come from [Fontsource](https://fontsource.org), each under its own open licence ([list](skills/opus-cinema/FONTS.md)).
 
-|                                                                     | Licence | Used for                                                                        |
-| ------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------- |
-| Models, surfaces and skies from [Poly Haven](https://polyhaven.com) | CC0     | dressing the set. Each film folder keeps a list of what it used and who made it |
+## In the gallery
+
+The video of _The Call_ was filmed with version 2.0 and shows scanned models, surfaces and a sky from [Poly Haven](https://polyhaven.com) (CC0). Neither the skill nor any other film here uses them.

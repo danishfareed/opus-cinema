@@ -183,7 +183,7 @@ test('a blind viewer gets pictures and questions, and no hint', { timeout: 12000
 
 test('a shot that was never filmed says how to film it', { timeout: 120000 }, () => {
   oc('new', 'unfilmed');
-  assert.throws(() => oc('still', 'unfilmed', '1'), /oc shoot/);
+  assert.throws(() => oc('still', 'unfilmed', '1'), /oc draft.*oc shoot/);
 });
 
 // Blender itself is too big for every test run. This one takes the same orders and hands in grey pictures
@@ -221,20 +221,47 @@ for (const f of job.frames) { fs.copyFileSync(${JSON.stringify(at('grey.png'))},
       oc('shoot', home);
       assert.equal(filmed(), 16, 'the finished frames were still there');
       assert.equal(clip('a').draft, false);
-      // the rough draft of an AI shot gives way to the set; something the user brought does not, and nothing is filmed first
-      fs.writeFileSync(path.join(home, 'assets/clips/a/clip.json'), JSON.stringify({ source: 'draft.py' }));
+      // a rehearsal never takes the place of a finished shot, and a finished shot takes the place of the rehearsal
+      oc('draft', home);
+      assert.equal(filmed(), 16);
+      fs.rmSync(path.join(home, 'assets/clips/a'), { recursive: true });
+      oc('draft', home);
+      assert.equal(filmed(), 21);
+      assert.equal(clip('a').draft, 'rehearsal');
       fs.appendFileSync(path.join(home, 'stage.py'), '\n# changed\n');
       oc('shoot', home, '--shot', 'a');
-      assert.equal(filmed(), 21);
+      assert.equal(filmed(), 26);
+      assert.equal(clip('a').draft, false);
+      // something the user brought stays, and nothing is filmed first
       fs.writeFileSync(path.join(home, 'assets/clips/a/clip.json'), JSON.stringify({ source: 'holiday.mov' }));
       fs.appendFileSync(path.join(home, 'stage.py'), '# again\n');
       assert.throws(() => oc('shoot', home), /holds other footage/);
-      assert.equal(filmed(), 21);
+      assert.throws(() => oc('draft', home), /holds other footage/);
+      assert.equal(filmed(), 26);
     } finally {
       delete process.env.OPUS_CINEMA_BLENDER;
     }
   },
 );
+
+test('a recording and its text become captions and a tighter cut', { timeout: 60000 }, async () => {
+  // three beeps in a quiet room stand in for three sentences
+  await ff([
+    ...['-y', '-f', 'lavfi', '-i'],
+    `aevalsrc='(0.0004+0.3*(between(t,0.5,1.5)+between(t,3,4.2)+between(t,6,6.8)))*sin(1200*t)':d=8:s=16000`,
+    at('vo.wav'),
+  ]);
+  fs.writeFileSync(at('script.txt'), 'She pours two cups.\nNobody comes, as always.\nThen the door.\n');
+  oc('captions', 'vo.wav', 'script.txt');
+  const w = JSON.parse(fs.readFileSync(at('vo.words.json'))),
+    starts = [0, 1, 2].map((n) => w.find((x) => x.line === n).s);
+  [0.5, 3, 6].forEach((t, i) => assert.ok(Math.abs(starts[i] - t) < 0.06, `${starts}`));
+  oc('tighten', 'vo.wav', 'vo.words.json', '--out', 'edit.json');
+  const cut = JSON.parse(fs.readFileSync(at('edit.json')));
+  assert.equal(cut.keep.length, 3);
+  assert.equal(cut.words.length, w.length);
+  assert.ok(cut.duration > 3 && cut.duration < 3.7, `${cut.duration}`);
+});
 
 test('help for one command, and plain words for a missing video', () => {
   assert.match(oc('render', '--help'), /--crf/);

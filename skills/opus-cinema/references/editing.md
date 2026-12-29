@@ -75,7 +75,7 @@ Choose a tempo that gives whole frames per beat (at 30 fps: 90, 100, 120, 150 BP
 
 ## Cutting to voice
 
-- The voice is the clock. Record or generate it first, then build `timeline.js` from `lines.json`.
+- The voice is the clock. Record it first, then build `timeline.js` from the times that `oc captions` prints.
 - Change the picture **on the word that needs it**, or up to 0.15 s before. Never after.
 - Cut picture inside sentences, not at the full stops. Cutting at every pause makes a slideshow.
 - Leave 0.3 to 0.5 s of air after a line that matters.
