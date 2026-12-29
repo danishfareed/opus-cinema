@@ -176,7 +176,7 @@ Opus Cinema is for films that should look filmed and tell a story: a place, a li
 - **Film close-ups of nature.** Leaves, fur and breaking waves are not there yet.
 - **Speak.** There is no synthetic voice. Stories here work without words, explainers put short lines on the picture, or you record the script that Claude writes for you.
 - **Listen.** It finds the pauses in a recording, but not the words. For captions it needs the text: your script, or the subtitles that YouTube, phones and meeting tools make.
-- **Work instantly.** A rehearsal takes a minute or so, filming takes longer: 20 minutes for the 7.6 seconds of _The Other Cup_, an hour and a half for the 11 seconds of _The Call_, both on a MacBook with an M4 Pro.
+- **Work instantly.** A rehearsal takes a minute or so, filming takes longer: 21 minutes for the 7.6 seconds of _The Other Cup_, an hour and a half for the 11 seconds of _The Call_, both on a MacBook with an M4 Pro. The first was filmed while the laptop was busy with other work.
 - **Match a recording studio.** The built-in music is simple and clean. For more, bring a track you have the rights to, and it cuts to the beat.
 - **Know what's true.** It's told never to invent facts or reviews, but check claims before you publish them.
 
