@@ -50,7 +50,7 @@ The top of `set/cine.py` and each function's first lines say the rest.
 
 ## People on film
 
-In the rehearsal a person is a colour. On film give them matter: `person('her', GREEN if f.draft else matter('wool', (0.012, 0.017, 0.016), 0.95), …, skin=…)`.
+In the rehearsal a person is a colour. On film give them matter: `person('her', GREEN if f.draft else matter('wool', (0.012, 0.017, 0.016), 0.95), …, skin=…)`. Then the limbs grow into one shape without joints, the head gets a profile and the hands get fingers.
 
 - Dark wool, light behind, `mist` in the room: the outline does the acting.
 - Turned away or in profile against something bright. A profile only small.

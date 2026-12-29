@@ -12,7 +12,7 @@
 
 The pictures above are from _The Call_, 11 seconds long: Claude wrote it, lit it, filmed it and made every sound, on a laptop. [Watch it with sound](https://danishfareed.github.io/opus-cinema/#the-call), because the ending is something you hear.
 
-One thing about it is no longer true of this studio. It was filmed with version 2.0, and its house fronts, phone, lamps and car are free scans of real objects. Since 2.1 nothing is downloaded any more: Claude makes every wall, floor and sky itself. The street is being rebuilt that way, and this is the first film that already is, the one every new project starts with:
+One thing about it is no longer how this studio works. It was filmed with version 2.0, and its house fronts, phone, lamps and car are free scans of real objects. Since 2.1 Claude uses no ready-made objects or pictures at all: every wall, floor and sky is its own. The street [will be rebuilt that way](DRAFT-3.0.md). This is the first film that already is, and every new project can start from it:
 
 <a href="https://danishfareed.github.io/opus-cinema/#the-other-cup"><img src="docs/the-other-cup.jpg" width="100%" alt="Six moments of The Other Cup: an empty kitchen at dawn, a woman comes in, sits down at a table with two cups, and pushes one of them across to the empty chair"></a>
 

@@ -14,6 +14,7 @@ Only Claude. No video, picture or voice model has a hand in the films any more, 
 
 - Asphalt, concrete, paving, brick, plaster, wood, iron, wet floors with puddles, and the whole sky from noon to a starry night, all from formulas (`surface`, `wet`, `sky`).
 - One `stage.py` for both steps: `oc draft` rehearses it with coloured figures, `oc shoot` films the same file. `draft.py` is no longer needed.
+- People on film: give a person cloth instead of a colour and the limbs grow into one shape, with a profile and fingers. Good for a silhouette at a window, not for a face in the light.
 - `oc captions`: your recording and its text, or subtitles you already have, become the time of every word. It listens for pauses, not for words.
 - `oc tighten` works on the recording itself and finds the silences by loudness.
 - `lines()` in `opus/captions.js` for words on the picture without a voice. _Skylight_ tells its story that way now.

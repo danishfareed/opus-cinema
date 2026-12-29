@@ -29,7 +29,7 @@ export const cues = { push: 5.2, there: 6.3 };   // stage.py and score.js both r
 
 | Call | What it does |
 |---|---|
-| `person(name, COLOUR, height, path, floor=0, wear=('coat','hat'), skin=…)` | walks a path `[(moment, (x, y)), …]`. Same place twice is a stop. 1.4 m/s walks, 3 runs. `wear`: hair, long hair, hat, coat, dress, pack, cape |
+| `person(name, COLOUR, height, path, floor=0, wear=('coat','hat'), skin=…)` | walks a path `[(moment, (x, y)), …]`. Same place twice is a stop. 1.4 m/s walks, 3 runs. `wear`: hair, long hair, bun, hat, coat, dress, pack, cape |
 | `.look([(t, None), (t2, (x, y, z))])` | the head turns. `None` is straight ahead. A point can be a function: `lambda T: dog.place(T)` |
 | `.face([(t, None), (t2, (x, y))])` | the body turns |
 | `.hand('right', [(t, None), (t2, (x, y, z))])` | reaches for something. An arm is about 0.6 m long: if the hand floats, `.bend` the body |
