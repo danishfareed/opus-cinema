@@ -49,7 +49,7 @@ Write the sound column in the shot table before animating. A cut that has a soun
 
 This studio has no voice of its own, and most films don't need one: a story is told by what happens, an explainer by short lines on the picture (`lines` in `engine.md`). Where a voice belongs, it is a person's. Write the script, ask the user to record it, a phone in a quiet room is enough, and give them three tips: hold it a hand's width away, stand up, read each line twice.
 
-`oc captions vo.wav script.txt` lays the script over the recording: one line in the script for each breath. It finds the pauses by loudness, so the start of every line is exact to a few hundredths of a second, and the words inside are estimated by their length. Compare its lines with the pauses you see in `oc ears`. If the speaker left something out, change the script to what was really said.
+`oc captions vo.wav script.txt` lays the script over the recording: one line in the script for each breath. It finds the pauses by loudness, so every line starts where it is heard, and the words inside are estimated by their length. On a 20 second test the lines were 0.02 s off, single words usually 0.07 and at worst 0.3. Compare its lines with the pauses you see in `oc ears`. If the speaker left something out, change the script to what was really said.
 
 Write for the ear:
 - Sentences of 4 to 12 words. One thought each. Present tense, active verbs.

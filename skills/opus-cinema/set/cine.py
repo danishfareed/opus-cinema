@@ -10,6 +10,7 @@ Never read the last frame and never use random without a seed: frames are filmed
 import math
 import os
 import random
+import sys
 from math import cos, pi, radians, sin
 
 import bpy
@@ -60,6 +61,8 @@ def fresh(width, height, fps=30, samples=96, draft=False):
     s = bpy.context.scene
     r, c = s.render, s.cycles
     r.resolution_x, r.resolution_y, r.fps = width, height, fps
+    if sys.platform != 'darwin':  # without a screen or a graphics card, bloom() on the card ends Blender on the spot
+        r.compositor_device = 'CPU'
     if draft:
         slow = os.environ.get('OPUS_CINEMA_DRAFT') == 'cycles'  # for machines without a graphics card
         r.engine = 'CYCLES' if slow else 'BLENDER_EEVEE'

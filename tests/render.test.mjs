@@ -238,6 +238,9 @@ for (const f of job.frames) { fs.copyFileSync(${JSON.stringify(at('grey.png'))},
       assert.throws(() => oc('shoot', home), /holds other footage/);
       assert.throws(() => oc('draft', home), /holds other footage/);
       assert.equal(filmed(), 26);
+      // a crash is not a success: a killed program has no exit code
+      fs.writeFileSync(fake, `#!${process.execPath}\nprocess.kill(process.pid, 'SIGKILL')`);
+      assert.throws(() => oc('shoot', home, '--at', '0.1'), /Blender crashed/);
     } finally {
       delete process.env.OPUS_CINEMA_BLENDER;
     }
