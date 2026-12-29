@@ -124,10 +124,11 @@ export function blender(script, args, { line = () => {} } = {}) {
     c.stdout.on('data', read);
     c.stderr.on('data', read);
     c.on('error', no);
-    c.on('close', (code) => {
-      if (!code) return ok();
-      const from = tail.findLastIndex((l) => /^Traceback/.test(l));
-      no(new Hint(`The set could not be filmed:\n${tail.slice(Math.max(0, from)).join('\n')}`));
+    c.on('close', (code, signal) => {
+      if (code === 0) return ok();
+      const from = tail.findLastIndex((l) => /^Traceback/.test(l)),
+        what = code === null ? `Blender crashed (${signal})` : 'The set could not be filmed'; // a crash has no exit code
+      no(new Hint(`${what}:\n${tail.slice(Math.max(0, from)).join('\n')}`));
     });
   });
 }
