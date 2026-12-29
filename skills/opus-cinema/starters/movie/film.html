@@ -13,7 +13,7 @@
   <body>
     <main id="film"><canvas id="c"></canvas></main>
     <script type="module">
-      // The cutting room. Every shot is a clip. Until a take is picked, it plays the draft
+      // The cutting room. Every shot is a clip. Until `oc shoot` has filmed it, it plays the rehearsal
       import { film } from 'opus';
       import { clip } from 'opus/footage.js';
       import { size, fps, shots, cues } from './timeline.js';

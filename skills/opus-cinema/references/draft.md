@@ -1,43 +1,38 @@
-# From a rough 3D draft to a real-looking film
+# The rehearsal: find the film before you light it
 
-A video model is a brilliant camera operator who has never read your script. Asked in words, it invents its own framing, timing and people, different every time. Shown a draft, it follows. So you direct in 3D, where everything obeys, and the model makes it real.
+Every scene is one file, `stage.py`, and it is used twice. `oc draft` plays it with coloured figures, a short film in about a minute. `oc shoot` films the same file with real light. So all the arguments about story, framing and timing happen where a change costs nothing.
 
 ```
-draft.py  →  oc draft  →  watch it with sound  →  yes to the price  →  takes  →  oc dailies  →  oc pick  →  render
- stand-ins    seconds      free to change            the user             assets/takes   you judge       cuts, grade, mix
+stage.py  →  oc draft  →  watch it with sound  →  add light and matter  →  oc shoot  →  render
+ shapes       a minute     change anything          set.md                  much longer  cuts, grade, mix
 ```
 
-Start with `oc new <folder> --kind movie`. It holds a complete two-shot scene to change. `oc new <folder> --film keeper` is a finished one with four shots: read its `FILM.md` and `draft.py` before your first own.
+Start with `oc new <folder> --kind movie`: two shots with a complete little story in them. `oc new <folder> --film keeper` is four shots with a turn in the middle: read its `FILM.md` and `stage.py` before your first own.
 
-## 1. timeline.js says what cannot be seen in a draft
+## 1. timeline.js says when, and why
 
 ```js
-export const cast = {
-  keeper: { draft: 'the yellow figure', is: 'a lighthouse keeper of seventy, short white beard, worn yellow oilskin', pictures: 'assets/cast/keeper.jpg' },
-};
-export const world = { place: '…', light: '…', film: '…', sound: '…', never: ['…'], pictures: '…' };
 export const shots = [
-  { id: 'gallery', dur: 4.4, by: 'ai', roll: 'storm', with: ['keeper'], does: 'He comes out against the wind and takes hold of the rail', feels: '…' },
+  { id: 'cup', dur: 3.2, does: 'She pushes one of the cups across to the empty chair', feels: 'Every morning, the same movement' },
 ];
-export const ai = { model: '…', takes: 2, input: {} }; // optional
+export const cues = { push: 5.2, there: 6.3 };   // stage.py and score.js both read these
 ```
 
-- **draft**: the stand-in's colour and shape, the way the model will recognise it. **is**: who that really is: age, build, hair, two pieces of clothing, one flaw. The same words serve every shot.
-- **roll**: shots with the same roll are filmed in one go. The model then keeps faces, weather and light the same across the cuts. Use one roll per scene, up to the model's longest clip. Longer rolls cost more to repeat, so put the riskiest shot in a roll of its own.
-- **does**: what happens, in one or two sentences, with the smallest true detail. Don't describe the camera or the positions: the draft shows them, and words that disagree with it make it worse.
-- **world.light** names the source and where it stands. "Cinematic" is not a light.
-- **says**: `{ who: 'the keeper', how: 'half to himself', line: 'There you are.' }` for speech, together with `keeper.talk([(5.0, 6.2)])` in the draft.
+- **does**: what happens, in one or two sentences, with the smallest true detail. If you can't write it without "and then", it is two shots.
+- **feels**: something an actor could play. "Sad" isn't. "He puts it down as if it could wake up" is.
+- **cues**: every moment that is seen and heard. Never type a time into `stage.py` that belongs here.
+- A shot that isn't filmed by Blender says so: `by: 'footage'` or `by: 'code'`.
 
-## 2. draft.py: crude shapes, exact movement
+## 2. stage.py: simple shapes, exact movement
 
-`from actors import *` gives you stand-ins and everything in `cine` (see `set.md`). The scene is a function that returns cameras by shot id. All times are film times.
+`from actors import *` gives you people, animals and everything in `cine` (see `set.md`). The scene is a function that returns cameras by shot id. All times are film times. `f.draft` is true in the rehearsal.
 
 | Call | What it does |
 |---|---|
-| `person(name, COLOUR, height, path, floor=0, wear=('coat','hat'))` | walks a path `[(moment, (x, y)), …]`. Same place twice is a stop. 1.4 m/s walks, 3 runs. `wear`: hair, long hair, hat, coat, dress, pack, cape |
+| `person(name, COLOUR, height, path, floor=0, wear=('coat','hat'), skin=…)` | walks a path `[(moment, (x, y)), …]`. Same place twice is a stop. 1.4 m/s walks, 3 runs. `wear`: hair, long hair, hat, coat, dress, pack, cape |
 | `.look([(t, None), (t2, (x, y, z))])` | the head turns. `None` is straight ahead. A point can be a function: `lambda T: dog.place(T)` |
 | `.face([(t, None), (t2, (x, y))])` | the body turns |
-| `.hand('right', [(t, None), (t2, (x, y, z))])` | reaches for something |
+| `.hand('right', [(t, None), (t2, (x, y, z))])` | reaches for something. An arm is about 0.6 m long: if the hand floats, `.bend` the body |
 | `.sit([(t, 0), (t2, 1)], seat=0.45)`, `.bend(…degrees)`, `.tip(…degrees)` | sits or crouches, leans, falls |
 | `.talk([(from, to)])`, `.carry('left', object, until=8.1)`, `.on(object)` | speaks, holds (and lets go: it falls and stays there), rides on something that moves |
 | `beast(name, COLOUR, height, path=…)` | anything on four legs, from a cat to a giant. `neck`, `tail`, `ears`, `bulk`, `length` |
@@ -45,28 +40,28 @@ export const ai = { model: '…', takes: 2, input: {} }; // optional
 | `car(…)`, `flock(…)`, `sea(width, height)`, `stairs(n)` | traffic, birds, water, steps |
 | `bar(a, b, r)`, `tube(points, r)`, `ball(…)`, `box(…)`, `beam(at, toward, length, r0, r1)` | towers, rails, ropes, rocks, walls, shafts of light. A beam's `strength` may be a function of time: a lamp that goes out |
 
-Rules that decide whether the take works:
+Rules that decide whether the film works:
 
-- **One strong colour per actor**, grey for the set. Two orange things are one person to the model.
-- **True sizes in metres.** Scale is read from them: a giant is only a giant next to a person.
+- **One strong colour per actor**, grey for the set. Two orange things are one person to a viewer.
+- **True sizes in metres.** A giant is only a giant next to a person.
 - **Give weight time.** Big things move slowly. A 200 m whale needs five seconds to rise, a cat needs half of one to turn.
 - **Every shot has one move**, of the actor or of the camera. If both move, one of them leads.
-- **Put in what must be there, leave out what the model does better**: rain, spray, dust, cloth, hair, leaves, crowds in the far background. Those go into the words.
-- **Leave air in the frame.** Faces need to be at least a fifth of the picture's height to come out well.
-- Hands that hold something need the thing in the draft, even as a box.
+- **The object tells it.** A suitcase that drops, a cup that crosses the table: what the hands do is read faster than any face, and it is what this studio films best.
+- **Stage for the light you will have.** Somebody in front of a window, under one lamp, walking away. Decide it now: turning a person round later changes the whole scene.
+- **Leave air in the frame.** For vertical, build the set narrow and tall: at 28 mm and four metres away you see about two metres.
 
-The draft is filmed by Blender (`oc setup --camera`, once). On a server without a graphics card, set `OPUS_CINEMA_DRAFT=cycles`.
+The rehearsal is filmed by Blender too (`oc setup --camera`, once). On a server without a graphics card, set `OPUS_CINEMA_DRAFT=cycles`.
 
-`oc draft <film> --at 1.2,4` films single moments in a few seconds. Work like that until every picture would hold as a photograph, then `oc draft <film>`. Look at `oc sheet` and at `oc strip` over each movement.
+`oc draft <film> --at 1.2,4` films single moments in a few seconds. Work like that until every picture tells its part, then `oc draft <film>`. Look at `oc sheet` and at `oc strip` over each movement.
 
-## 3. Watch the film before it is paid for
+## 3. Watch it with sound
 
-Until a take is picked, the film plays its drafts. Write `score.js`, run `oc sound`, `oc render <film> --draft`, and judge story, cuts, rhythm and music now. A joke that doesn't land with grey figures won't land with real ones. Show the user this version together with the price.
+Until a shot is filmed, the film plays its rehearsal. Write `score.js`, run `oc sound`, `oc render <film> --draft`, and judge story, cuts, rhythm and music now. A moment that doesn't land with coloured figures won't land with real light. Test it with `oc audience` (`story.md`).
 
-Then `takes.md`: pictures of the cast, price, filming, dailies.
+Then `set.md`: matter, light, air, and the long shoot.
 
-## When a draft is the wrong tool
+## When not to rehearse
 
-- Nobody and nothing alive in it, and it should be free: film the set itself, `set.md`.
-- One portrait or landscape that hardly moves: a picture as the first frame is enough, `takes.md`.
-- Words, charts, screens, logos: code. Models can't spell and don't know the product.
+- Nobody and nothing moves: go straight to `oc shoot --at`.
+- Words, charts, screens, logos: code (`engine.md`).
+- The film stands or falls with a face: ask the user to film it, ten seconds on a phone is enough, and build the rest around it (`footage.md`).

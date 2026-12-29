@@ -1,4 +1,4 @@
-// Replace assets/clips/talk with your own: oc clip talk.mov . --name talk && oc transcribe talk.mov && oc tighten talk.words.json --out edit.json
+// Replace assets/clips/talk with your own: oc clip talk.mov . --name talk && oc tighten talk.mov --out edit.json. For captions see references/footage.md
 import cut from './edit.json' with { type: 'json' };
 
 export const size = '9:16';

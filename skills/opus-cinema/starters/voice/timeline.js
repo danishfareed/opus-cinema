@@ -1,4 +1,5 @@
-// Voice first: run `oc voice audio/script.txt`, read audio/lines.json, then set the cuts from its times.
+// Voice first: record audio/script.txt as audio/vo.wav (a phone is good enough), then run
+// oc captions audio/vo.wav audio/script.txt --out audio/words.json. It prints when each line is said: set the cuts from that.
 export const size = '9:16';
 export const fps = 30;
 export const shots = [

@@ -1,12 +1,15 @@
-"""Stand-ins for a draft. A video model copies how they move, where they stand and how big they are, and replaces what
-they are. So the shapes are crude and the movement is not: feet stay where they land, weight goes over the leg that
-carries it, heads turn before bodies do.
+"""People, animals and machines, built and moved by code. The shapes are still simple, the movement is not: feet stay
+where they land, weight goes over the leg that carries it, heads turn before bodies do.
+
+In the rehearsal they play as coloured figures. On film they hold from behind, in silhouette, far away, in shadow, or as
+a hand. Not yet as a face in the light: stage the shot so that nobody misses it.
 
     keeper = person('keeper', YELLOW, 1.78, [(0, (0, 4)), (3, (0, 1))])     walks from A to B, then stands
     keeper.look([(3.0, None), (3.6, (0, 40, 25))])                          then lifts the head
     keeper.hand('right', [(3.2, None), (3.9, (0.4, 0.6, 1.1))])             and takes hold of the rail
 
-Give every actor its own strong colour and leave the set grey: the brief tells the model who is who by colour.
+Give every actor its own strong colour in the rehearsal and leave the set grey, so that everybody can tell who is who.
+A colour may also be a material: person('her', YELLOW if f.draft else matter('wool', (0.02, 0.03, 0.03), 0.95), ...)
 Places are (x, y) on the floor in metres, points are (x, y, z), moments are film time.
 """
 from bisect import bisect_right
@@ -22,7 +25,9 @@ UP = Vector((0, 0, 1))
 
 
 def flat(color, name='flat'):
-    """Plain matte paint: the only material a draft needs"""
+    """Plain matte paint: all a rehearsal needs. A material goes through as it is"""
+    if isinstance(color, bpy.types.Material):
+        return color
     m = matter(name, color, 0.9)
     m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.1
     return m
@@ -349,7 +354,7 @@ class Person(Actor):
         if 'coat' in wear or 'dress' in wear:
             P['coat'] = limb('coat', 0.085 * H, 0.15 * H, c, 0.85)
         if 'pack' in wear:
-            P['pack'] = limb('pack', 0.085 * H, 0.08 * H, flat(tuple(v * 0.4 for v in color), 'pack'), 0.75)
+            P['pack'] = limb('pack', 0.085 * H, 0.08 * H, flat(tuple(v * 0.4 for v in color) if isinstance(color, tuple) else color, 'pack'), 0.75)
         if 'cape' in wear:
             P['cape'] = limb('cape', 0.1 * H, 0.2 * H, c, 0.12)
 

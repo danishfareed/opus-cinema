@@ -1,4 +1,4 @@
-// Real footage, generated clips and stills inside a film. Clips are frame folders made by `oc clip`, so every seek is exact.
+// Footage, filmed sets and stills inside a film. Clips are frame folders made by `oc clip`, so every seek is exact.
 import { clamp, lerp, track, ease } from './motion.js';
 
 const img = (src) =>
@@ -39,7 +39,7 @@ export async function clip(dir) {
   const found = await fetch(`${dir}/clip.json`);
   if (!found.ok)
     throw Error(
-      `No clip in ${dir} yet. Film it: oc draft (AI shots), oc shoot (the set), or oc clip <video> --name ${dir.split('/').pop()}`,
+      `No clip in ${dir} yet. Film it: oc draft (a rehearsal), oc shoot (the real thing), or oc clip <video> --name ${dir.split('/').pop()}`,
     );
   const meta = await found.json(),
     cache = new Map();

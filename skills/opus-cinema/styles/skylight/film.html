@@ -66,8 +66,8 @@
     <script type="module">
       import { film, ease, tween, track, inv, lerp, clamp, envelope } from 'opus';
       import { cinema } from 'opus/camera.js';
-      import { captions } from 'opus/captions.js';
-      import { size, fps, shots, cues } from './timeline.js';
+      import { captions, lines } from 'opus/captions.js';
+      import { size, fps, shots, cues, says } from './timeline.js';
       import * as W from './worlds.js';
 
       const rad = Math.PI / 180,
@@ -109,8 +109,10 @@
             lab: { ...lab, tone: 'aces', bloom: 0.12 },
           });
           cap = captions({
-            words: await (await fetch('audio/words.json')).json(),
+            words: lines(says),
             style: 'punch',
+            maxWords: 7,
+            maxChars: 32,
             top: '1180px',
             shade: 0.9,
             css: 'font-family:"Funnel Display";font-weight:700;font-size:86px',

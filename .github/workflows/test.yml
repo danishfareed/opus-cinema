@@ -16,6 +16,30 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm test
+  # the film camera itself: installs Blender the way a user does, rehearses and films single pictures without a graphics card
+  camera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPUS_CINEMA_DRAFT: cycles
+      OC: skills/opus-cinema/scripts/oc.mjs
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node $OC setup --camera
+      - run: |
+          node $OC new movie --kind movie
+          node $OC new set --kind cinema
+          node $OC new keeper --film keeper
+          node $OC draft movie --at 2,6
+          node $OC draft keeper --at 2,11.5,16
+          node $OC shoot movie --at 6 --scale 0.25 --samples 8
+          node $OC shoot set --at 1 --scale 0.25 --samples 8
+          ls -l movie/out set/out keeper/out
+          test $(ls movie/out/*.jpg keeper/out/*.jpg movie/out/*.png set/out/*.png | wc -l) = 7
+      - uses: actions/upload-artifact@v7
+        with: { name: camera, path: '*/out/*.*g', retention-days: 5 }
   render:
     strategy:
       fail-fast: false

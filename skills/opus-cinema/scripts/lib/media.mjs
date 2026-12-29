@@ -99,36 +99,32 @@ export async function clip(file, dir, { name, from = 0, to, fps = 30, max = 1920
   return { dir: home, ...meta };
 }
 
-const FILLER = /^(um+|uh+|erm*|hmm+|mm+|ah+|you know|i mean)$/i;
-/** Word timings → the pieces worth keeping: silences and fillers out, breaths kept. */
-export function tighten(words, { gap = 0.32, pad = 0.07, dropFillers = true } = {}) {
-  const W = words.filter((w) => !(dropFillers && FILLER.test(w.w.replace(/[.,!?]/g, '')))),
-    keep = [];
-  for (const w of W) {
-    const k = keep.at(-1),
-      prevEnd = k && k.to - pad;
-    const cutBetween = k && words.some((x) => x.s >= prevEnd - 1e-3 && x.e <= w.s + 1e-3 && !W.includes(x));
-    if (k && w.s - prevEnd <= gap && !cutBetween) k.to = w.e + pad;
-    else keep.push({ from: Math.max(k ? k.to : 0, w.s - pad), to: w.e + pad });
+/**
+ * Speech without the dead air. spans: where a voice is heard, from pauses.mjs. words: optional, with times in the
+ * recording; they come back with times in the cut. Breaths stay: nothing shorter than `gap` is taken out.
+ */
+export function tighten(spans, { gap = 0.32, pad = 0.07, words = [] } = {}) {
+  const keep = [];
+  for (const x of spans) {
+    const k = keep.at(-1);
+    if (k && x.s - (k.to - pad) <= gap) k.to = x.e + pad;
+    else keep.push({ from: Math.max(k ? k.to : 0, x.s - pad), to: x.e + pad });
   }
   let at = 0;
   const out = keep.map((k) => {
-      const r = { from: +k.from.toFixed(3), to: +k.to.toFixed(3), at: +at.toFixed(3) };
-      at += k.to - k.from;
-      return r;
-    }),
-    map = (t) => {
-      const k = out.find((x) => t >= x.from - 1e-3 && t <= x.to + 1e-3);
-      return k ? k.at + t - k.from : null;
-    };
+    const r = { from: +k.from.toFixed(3), to: +k.to.toFixed(3), at: +at.toFixed(3) };
+    at += k.to - k.from;
+    return r;
+  });
   return {
     keep: out,
     duration: +at.toFixed(3),
-    words: W.map((w) => ({
-      w: w.w,
-      s: +(map(w.s) ?? 0).toFixed(3),
-      e: +(map(Math.min(w.e, out.find((x) => w.s >= x.from - 1e-3 && w.s <= x.to + 1e-3)?.to ?? w.e)) ?? 0).toFixed(3),
-    })),
+    words: words.flatMap((w) => {
+      const k = out.find((x) => w.e > x.from && w.s < x.to); // the piece it is heard in
+      if (!k) return [];
+      const move = (t) => +(k.at + Math.min(k.to, Math.max(k.from, t)) - k.from).toFixed(3);
+      return [{ w: w.w, s: move(w.s), e: move(w.e) }];
+    }),
   };
 }
 
@@ -284,17 +280,15 @@ export async function font(family, dir, { weights, subset = 'latin', italic = fa
   return { family: m.family, files, licence: m.license, css: 'fonts/fonts.css' };
 }
 
-/** Clips that only stand in for something: a rough draft, or a set filmed small. A finished film has none. */
+/** Shots that only stand in for something: a rehearsal, or a set filmed small. A finished film has none. */
 export function standIns(dir) {
   const home = path.join(dir, 'assets', 'clips');
   if (!fs.existsSync(home)) return [];
   return fs.readdirSync(home).flatMap((n) => {
     const f = path.join(home, n, 'clip.json'),
       c = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {};
-    if (c.source === 'draft.py')
-      return [{ id: n, note: 'is still the rough draft: film it and pick a take, or give it to the set' }];
-    if (c.source === 'stage.py' && c.draft)
-      return [{ id: n, note: 'was filmed small, for a look: oc shoot without --draft' }];
-    return [];
+    if (c.source !== 'stage.py' || !c.draft) return [];
+    const how = c.draft === 'rehearsal' ? 'is still the rehearsal' : 'was filmed small, for a look';
+    return [{ id: n, note: `${how}: oc shoot films it` }];
   });
 }

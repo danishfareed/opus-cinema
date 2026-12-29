@@ -13,12 +13,11 @@ export async function timing(dir) {
   if (fs.existsSync(f)) {
     const m = await import(pathToFileURL(f).href + `?v=${fs.statSync(f).mtimeMs}`),
       shots = m.shots
-        ? layout(m.shots).map(({ id, start, end, by, roll }) => ({
+        ? layout(m.shots).map(({ id, start, end, by }) => ({
             id,
             start,
             end,
             ...(by && { by }),
-            ...(roll && { roll }),
           }))
         : [];
     return {
@@ -42,7 +41,10 @@ export async function score(dir) {
     files = {};
   for (const f of m.files ?? []) {
     const p = path.join(dir, f);
-    if (!fs.existsSync(p)) throw new Hint(`score.js asks for ${f}, which does not exist`);
+    if (!fs.existsSync(p))
+      throw new Hint(
+        `score.js asks for ${f}, which does not exist. A recording has to be put there: a phone is good enough`,
+      );
     files[f] = await pcm(p);
   }
   const s = new Studio(T.duration, { seed: m.seed ?? 1, cues: T.cues, shots: T.shots, files, loop: !!m.loop });

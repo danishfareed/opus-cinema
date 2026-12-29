@@ -32,9 +32,36 @@ fs.mkdirSync(path.join(to, 'films'), { recursive: true });
 fs.mkdirSync(docs, { recursive: true });
 
 // The filmed ones: large on the page, and one wide picture each for the README.
+const repo = 'https://github.com/danishfareed/opus-cinema/tree';
 const lead = {
-  'the-call': { at: [0.7, 3.5, 6.9], moving: 3.2, poster: 2.2 }, // three shots side by side, moving
-  keeper: { at: [2.0, 7.6, 9.0, 11.5, 14.2, 17.6], poster: 17.6, draft: true },
+  'the-call': {
+    at: [0.7, 3.5, 6.9], // three shots side by side, moving
+    moving: 3.2,
+    poster: 2.2,
+    title: 'The Call',
+    film: 'A payphone rings on an empty street at night. Somebody has to answer it.',
+    source: [`${repo}/v2.0.0/skills/opus-cinema/films/the-call`, 'The script, the set and the sound, in version 2.0'],
+    text: `<p>Three shots, no words. Claude wrote the story, lit the street, filmed it with a virtual camera and made every sound, on a laptop.</p>
+    <p>It was made with version 2.0. The house fronts, the phone, the lamps and the car are free scans of real objects from Poly Haven. The studio no longer uses those: Claude builds everything itself now, and this street comes next.</p>
+    <p class="dim">Turn the sound on. The end is something you hear.</p>`,
+  },
+  'the-other-cup': {
+    at: [0.6, 1.9, 4.0, 4.9, 6.3, 7.4],
+    poster: 6.4,
+    title: 'The Other Cup',
+    film: 'She still lays the table for two.',
+    slate: 'Built from nothing: no downloads, no other AI model',
+    source: [`${repo}/main/skills/opus-cinema/starters/movie`, 'The script, the set and the sound of this film'],
+    text: `<p>Two shots, seven seconds. The room, the wood, the plaster, the sky, the woman and the music are all code that Claude wrote.</p>
+    <p class="dim">Every new project can start from this scene. Say what should happen in it instead.</p>`,
+  },
+  keeper: {
+    at: [2.0, 7.6, 9.0, 11.5, 14.2, 17.6],
+    poster: 17.6,
+    slate: 'A rehearsal. It has not been filmed yet',
+    text: `<p>This is how every film starts: each movement, lens, cut and sound is decided with coloured figures, in minutes. Only then does Claude light it and film it.</p>
+    <p class="dim">For this one it still has to learn to build wet skin, a heavy coat and a breaking sea.</p>`,
+  },
 };
 const reels = [];
 for (const [name, l] of Object.entries(lead)) {
@@ -43,7 +70,7 @@ for (const [name, l] of Object.entries(lead)) {
     console.warn(`no master for ${name}`);
     continue;
   }
-  const md = fs.readFileSync(path.join(films, name, 'FILM.md'), 'utf8'),
+  const md = l.film ? '' : fs.readFileSync(path.join(films, name, 'FILM.md'), 'utf8'),
     v = (await probe(master)).video,
     at = (ext) => path.join(to, 'films', `${name}.${ext}`),
     strip = path.join(docs, `${name}.${l.moving ? 'webp' : 'jpg'}`);
@@ -84,13 +111,12 @@ for (const [name, l] of Object.entries(lead)) {
   }
   reels.push({
     name,
-    md,
-    draft: l.draft,
     w: v.width,
     h: v.height,
-    title: /^# (.*)$/m.exec(md)[1],
-    film: field(md, 'film'),
-    filmed: field(md, 'filmed'),
+    source: [`${repo}/main/skills/opus-cinema/films/${name}`, 'The script, the set and the sound of this film'],
+    ...l,
+    title: l.title ?? /^# (.*)$/m.exec(md)[1],
+    film: l.film ?? field(md, 'film'),
   });
 }
 
@@ -157,12 +183,6 @@ for (const name of fs.readdirSync(styles).filter((n) => fs.existsSync(path.join(
     h: v.video.height,
   });
 }
-const copy = {
-  'the-call': `<p>Three shots, no words. Claude wrote the story, built the street from scanned objects, lit it, filmed it with a virtual camera and made every sound. It ran on a laptop and cost nothing.</p>
-    <p class="dim">Turn the sound on. The end is something you hear.</p>`,
-  keeper: `<p>This is how a film looks before it costs anything: every movement, lens, cut and sound is decided, with coloured figures. A video model then follows it and gives him a face, a wet coat and a storm.</p>
-    <p class="dim">Nobody has paid for that take yet, so here is the draft and not a promise.</p>`,
-};
 const card = (c) => `<figure class="${c.wide ? 'wide' : ''}" id="${c.name}">
   <video src="films/${c.name}.mp4" poster="films/${c.name}.jpg" width="${c.w}" height="${c.h}" preload="none" playsinline loop controls aria-label="${esc(c.film)}"></video>
   <figcaption><h2>${c.name}</h2><p>${esc(c.film)}</p><p class="feel">${esc(c.feels)}</p><p class="use">For ${esc(c.uses)}.</p><code>“… in the ${c.name} style”</code></figcaption>
@@ -170,11 +190,11 @@ const card = (c) => `<figure class="${c.wide ? 'wide' : ''}" id="${c.name}">
 const reel = (r) => `<section class="reel"${r === reels[0] ? '' : ` id="${r.name}"`}>
   <video src="films/${r.name}.mp4" poster="films/${r.name}.jpg" width="${r.w}" height="${r.h}" preload="metadata" playsinline controls aria-label="${esc(r.title)}"></video>
   <div>
-    ${r.draft ? '<p class="slate">3D draft, waiting for its first real take</p>' : ''}
+    ${r.slate ? `<p class="slate">${r.slate}</p>` : ''}
     <h2>${esc(r.title)}</h2>
     <p>${esc(r.film)}</p>
-    ${copy[r.name]}
-    <p><a href="https://github.com/danishfareed/opus-cinema/tree/main/skills/opus-cinema/films/${r.name}">The script, the set and the sound of this film</a></p>
+    ${r.text}
+    <p><a href="${r.source[0]}">${r.source[1]}</a></p>
   </div>
 </section>`;
 const html = fs

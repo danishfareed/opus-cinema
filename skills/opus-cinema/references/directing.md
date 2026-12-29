@@ -59,8 +59,8 @@ RISK      the thing most likely to look bad, and what you will do about it
 
 The shot table is the film. Fill every column; if "before → after" is empty, nothing changes in that shot: cut it.
 
-| # | id | dur | filmed by (AI, set, footage, code) | size / angle / lens | camera move | what happens | before → after | light | sound |
-|---|----|-----|------------------------------------|--------------------|-------------|--------------|----------------|-------|-------|
+| # | id | dur | filmed by (set, footage, code) | size / angle / lens | camera move | what happens | before → after | light | sound |
+|---|----|-----|--------------------------------|--------------------|-------------|--------------|----------------|-------|-------|
 
 Then put the durations in `timeline.js`. From here on, time lives there and nowhere else.
 

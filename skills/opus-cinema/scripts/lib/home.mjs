@@ -12,7 +12,6 @@ export const HOME =
   (process.platform === 'win32'
     ? path.join(process.env.LOCALAPPDATA || os.homedir(), 'opus-cinema')
     : path.join(os.homedir(), '.cache', 'opus-cinema'));
-export const VOICE = path.join(HOME, 'voice');
 export const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const CORE = {
   three: '0.188.0',
@@ -22,23 +21,15 @@ export const CORE = {
   'three-gpu-pathtracer': '0.0.28',
   'three-mesh-bvh': '0.10.1',
 };
-export const SPEECH = { 'kokoro-js': '1.2.1', '@huggingface/transformers': '3.8.1' };
 const run = promisify(execFile);
 
 export class Hint extends Error {} // an error whose message already tells the reader what to do
 export const has = (pkg, base = HOME) => fs.existsSync(path.join(base, 'node_modules', pkg, 'package.json'));
 export const need = (pkg, base = HOME) => {
   if (!has(pkg, base))
-    throw new Hint(
-      `${pkg} is not installed. Run: node "${path.join(SKILL, 'scripts', 'oc.mjs')}" setup${base === VOICE ? ' --voice' : ''}`,
-    );
+    throw new Hint(`${pkg} is not installed. Run: node "${path.join(SKILL, 'scripts', 'oc.mjs')}" setup`);
   return createRequire(path.join(base, 'package.json'))(pkg);
 };
-export const needPath = (pkg, base = VOICE) => {
-  if (!has(pkg, base)) throw new Hint(`Voice tools are not installed. Run: oc setup --voice`);
-  return pathToFileURL(createRequire(path.join(base, 'package.json')).resolve(pkg)).href;
-};
-
 export async function install(pkgs, base) {
   fs.mkdirSync(base, { recursive: true });
   const f = path.join(base, 'package.json');

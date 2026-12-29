@@ -18,7 +18,7 @@ Each entry gives the shape that works, the usual failure, and where to look for 
 **Shape:** a wrong belief, why it's wrong, the mechanism in three pictures, the belief turned round.
 **Do:** one visual model for the whole film, transformed step by step. Say numbers with something to compare them to. Check every fact and keep the sources in `TREATMENT.md`.
 **Fails when:** the pictures illustrate the words instead of explaining them.
-**Method:** voice first, then `words.json` drives the cuts. Example: `styles/skylight`.
+**Method:** the script first. With the user's voice, `oc captions` gives the times and those drive the cuts (`--kind voice`). Without one, short lines on the picture carry it: `styles/skylight`.
 
 ## Story time and faceless narration (30 to 90 s)
 **Shape:** start at the worst moment, go back, three complications, the turn, one line after.

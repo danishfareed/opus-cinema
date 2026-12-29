@@ -73,15 +73,11 @@ for (const name of folders('films')) {
     const md = read('films', name, 'FILM.md');
     assert.match(md, new RegExp(`^name: ${name}$`, 'm'));
     for (const k of ['WHO', 'WANTS', 'BUT', 'SO', 'NOW']) assert.match(md, new RegExp(`^${k} +\\S`, 'm'), `needs ${k}`);
-    const { shots, cues, cast } = await import(pathToFileURL(path.join(skill, 'films', name, 'timeline.js'))),
-      py = ['stage.py', 'draft.py']
-        .filter((f) => fs.existsSync(path.join(skill, 'films', name, f)))
-        .map((f) => read('films', name, f))
-        .join('\n');
+    const { shots, cues } = await import(pathToFileURL(path.join(skill, 'films', name, 'timeline.js'))),
+      py = read('films', name, 'stage.py');
     for (const s of shots) {
       assert.ok(py.includes(`'${s.id}': camera(`), `no camera for "${s.id}"`);
-      if (s.by === 'ai')
-        assert.ok(s.does && s.with.every((w) => cast[w]), `"${s.id}" says what happens and who is in it`);
+      assert.ok(s.does, `"${s.id}" says what happens`);
     }
     for (const m of py.matchAll(/cues\['(\w+)'\]|\bc\['(\w+)'\]/g))
       assert.ok((m[1] ?? m[2]) in cues, `cue ${m[1] ?? m[2]}`);
@@ -123,6 +119,38 @@ test('plugin manifests agree', () => {
     k = j('package.json');
   assert.equal(p.name, m.plugins[0].name);
   assert.equal(p.version, k.version);
+});
+
+// The rule of this studio: Claude makes the whole film. Tools and fonts may be downloaded, nothing else.
+test('no other AI model and no asset library comes back', () => {
+  const code = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'skills'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter(
+        (f) => /\.(m?js|py|html|json|md)$/.test(f) && fs.existsSync(path.join(root, f)) && !f.endsWith('FONTS.md'),
+      ),
+    allowed = new Set([
+      'download.blender.org', // the film camera
+      'www.blender.org',
+      'api.fontsource.org', // fonts
+      'cdn.jsdelivr.net',
+      'fontsource.org',
+      'nodejs.org',
+      'www.w3.org', // names inside SVG, never contacted
+    ]);
+  for (const f of code) {
+    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    if (/\.(m?js|py)$/.test(f) && !/\/styles\//.test(f))
+      for (const m of text.matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi))
+        assert.ok(allowed.has(m[1].toLowerCase()), `${f} contacts ${m[1]}`);
+    assert.doesNotMatch(
+      text,
+      /kokoro|whisper-|huggingface|onnx|tensorflow|fal\.(ai|run)|FAL_KEY|openai|replicate\.com|elevenlabs|polyhaven|sketchfab/i,
+      f,
+    );
+  }
 });
 
 test('no secrets, no personal paths', () => {
